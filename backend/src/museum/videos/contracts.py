@@ -1,0 +1,51 @@
+from datetime import datetime
+from typing import Literal
+from uuid import UUID
+
+from pydantic import ConfigDict, Field
+
+from museum.api.contracts import DTO
+
+VideoContentType = Literal[
+    "video/mp4", "video/quicktime", "video/x-matroska", "video/webm", "video/x-msvideo"
+]
+
+
+class CreateUploadRequest(DTO):
+    filename: str = Field(min_length=1, max_length=255, pattern=r"^[^/\\\x00-\x1f]+$")
+    content_type: VideoContentType
+    size_bytes: int = Field(gt=0)
+
+
+class CreateUploadResponse(DTO):
+    video_id: UUID
+    upload_url: str
+    method: Literal["PUT"] = "PUT"
+    headers: dict[str, str]
+    expires_at: datetime
+
+
+class CompleteUploadRequest(DTO):
+    video_id: UUID
+
+
+class VideoResponse(DTO):
+    model_config = ConfigDict(from_attributes=True, extra="forbid")
+
+    id: UUID
+    filename: str
+    content_type: str
+    size_bytes: int
+    status: Literal["uploading", "uploaded"]
+    created_at: datetime
+    uploaded_at: datetime | None
+
+
+class ListVideosRequest(DTO):
+    limit: int = Field(default=20, ge=1, le=100)
+    offset: int = Field(default=0, ge=0)
+
+
+class ListVideosResponse(DTO):
+    items: list[VideoResponse]
+    total: int
