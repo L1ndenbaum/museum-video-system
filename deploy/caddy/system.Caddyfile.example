@@ -1,0 +1,14 @@
+# 合并到宿主机系统 Caddy 配置；将域名替换为 .env.prod 中对应的 origin。
+video.example.com {
+    handle /api/* {
+        reverse_proxy 127.0.0.1:18000
+    }
+    handle {
+        reverse_proxy 127.0.0.1:18001
+    }
+}
+
+video-storage.example.com {
+    # 保留 Host、路径和签名查询参数，不做前缀裁剪，不记录完整签名 URL。
+    reverse_proxy 127.0.0.1:18000
+}

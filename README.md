@@ -1,0 +1,115 @@
+# 博物馆视频资料系统
+
+面向「上传视频 → 提取关键帧 → 标签分类 → 多模态 embedding → 文本检索」的模块化单体。
+当前完成基础工程和上传入库链路；模型分析、检索、用户身份与权限尚未实现。
+
+## 当前能力
+
+- Python **3.12**、FastAPI、Dishka；SQLAlchemy + PostgreSQL，Alembic 管理迁移。
+- Go 业务网关使用公开发布的 `stellarmesh-sdk/sdk/go/gateway v0.5.1`。
+- React **19**、Vite、Tailwind CSS **4**、shadcn/ui、TanStack Query；HTTP 使用 `@stellarmesh/sdk@0.3.1`。
+- RustFS **1.0.5** 私有存储桶、预签名 PUT、版本固定、大小/类型校验及幂等确认。
+- OpenAPI 导出 + `openapi-typescript` DTO 生成；Ruff / mypy / Oxlint / Oxfmt。
+
+## 本地启动
+
+需要 Docker Engine 与 Docker Compose。应用入口默认使用 18080/18081，网关和前端宿主端口使用 18000/18001，均只绑定回环地址。
+
+```sh
+cp .env.local.example .env.local
+docker compose --env-file .env.local -f compose.yaml -f compose.local.yaml up -d --build --wait
+```
+
+- 页面：<http://localhost:18080>
+- API 文档：<http://localhost:18080/api/docs>
+- OpenAPI：<http://localhost:18080/api/openapi.json>
+- 网关就绪检查：<http://localhost:18000/health/ready>
+
+首次启动会创建 PostgreSQL 表和私有存储桶，配置版本控制与准确的 CORS origin。
+构建机需要代理时，填写 `BUILD_HTTP_PROXY` / `BUILD_HTTPS_PROXY`；Linux 上仅监听回环的代理需配合 `BUILD_NETWORK=host`。这些值只作用于镜像构建，不进入应用运行环境。
+视频上传走 `浏览器 → Caddy → Go 网关 → RustFS`，视频字节不经过 Python 服务。
+前端显示的「已入库」只表示文件已验证并登记，**不表示完成分析或可被语义检索**。
+
+```sh
+# 停止服务，保留数据库与对象存储卷
+docker compose --env-file .env.local -f compose.yaml -f compose.local.yaml down
+
+# 使用一个小型 MP4 验证真实上传及并发确认；视频会保留在本地资料库
+python3 scripts/smoke_upload.py /absolute/path/to/sample.mp4
+```
+
+## 工程目录
+
+```text
+backend/              Python 服务、迁移和 API 契约测试
+  src/museum/api/     HTTP 信封、异常边界、路由
+  src/museum/videos/  上传/视频 DTO、应用服务、持久化模型
+  src/museum/storage/ S3 适配器与显式初始化命令
+gateway/              SDK 路由装配、S3 签名 Host 适配
+frontend/             React 应用与生成的 API 类型
+contracts/            导出的 OpenAPI JSON
+deploy/caddy/         静态容器、本地入口、系统 Caddy 示例
+docs/                 旧代码评估与架构边界
+data/                 旧原型数据，仅本地保留，忽略 Git 和 Docker 构建
+.local/               旧源代码归档、临时验收资料，不进入 Git
+```
+
+## 开发和检查
+
+宿主开发工具：Python 3.12、uv、Node.js 24、pnpm 12.17.0、Go 1.26+。
+依赖由 `uv.lock`、`pnpm-lock.yaml`、`go.sum` 固定；TypeScript 固定 5.9.3，以满足当前 `openapi-typescript` 的 peer dependency。
+
+```sh
+make install
+make api                 # 从后端导出 OpenAPI，再生成前端 DTO
+make check               # 初始工程全套检查；日常只运行受影响模块
+make backend-check
+make gateway-check
+make frontend-check
+```
+
+调整 API 后提交 `contracts/openapi.json` 与 `frontend/src/api/schema.d.ts`。可在 CI 使用 `make api && git diff --exit-code -- contracts frontend/src/api/schema.d.ts` 防止契约漂移。
+
+前端热更新：先启动 Compose，再将 `.env.local` 的 `MUSEUM_PUBLIC_ORIGIN` 改为 `http://localhost:5173`，执行 `docker compose --env-file .env.local run --rm storage-init` 更新桶 CORS，然后运行 `pnpm dev`。
+Vite 把 `/api` 代理到本地网关 18000，上传继续使用预签名对象入口 18081。回到 Compose 页面时恢复 origin 并再次执行初始化命令。
+
+## API 约定
+
+普通 JSON API 使用 POST 和三字段信封；同时使用真实 HTTP 状态码。错误的 `data` 为 `null`，不返回内部异常详情。
+
+```json
+{"code":"SUCCESS","message":"操作成功","data":{}}
+```
+
+| 路径 | 用途 |
+| --- | --- |
+| `POST /api/v1/system/info` | 读取系统能力和上传上限 |
+| `POST /api/v1/uploads/create` | 登记上传会话，返回预签名 PUT |
+| `POST /api/v1/uploads/complete` | 校验对象并确认入库，可安全重试 |
+| `POST /api/v1/videos/list` | 分页列出已入库视频 |
+
+OpenAPI、健康检查使用 GET；对象传输保留原生 S3 的 PUT / GET / HEAD / OPTIONS 和响应格式。
+当前采用单次 PUT，默认上限 2 GiB；大文件分片、断点续传将在业务需要时增加。
+
+```ts
+// features/videos/api.ts：DTO 来自生成的 components["schemas"]
+export const requestVideos = http.post<ListVideosRequest, ListVideosResponse>("/videos/list");
+
+// 使用方
+import * as videoApi from "@/features/videos/api";
+const result = await videoApi.requestVideos({ body: { limit: 20, offset: 0 } });
+```
+
+项目的轻量适配器把 `{ body }` 解包给 SDK，在线上传输裸 DTO。成功响应由 SDK 按 `code === "SUCCESS"` 解包，避免使用 SDK 默认的数字成功码规则。
+
+## 生产部署配置
+
+仅有 `local` 和 `prod` 两种环境。生产复制 `.env.prod.example` 为 `.env.prod`，填写随机凭据和真实 HTTPS origin，使用同一个 `compose.yaml`；不叠加 `compose.local.yaml`。
+外层系统 Caddy 参考 `deploy/caddy/system.Caddyfile.example`，只路由到网关 18000 和前端静态容器 18001。
+对象域名单独指向同一个网关；Caddy 不认识后端或 RustFS 地址。
+
+当前没有应用登录/授权。生产模板用于部署准备；启用公网业务入口前需实现身份权限，或由现有系统入口限制受信访问。
+存储桶不开放匿名读写，预签名 URL 本身是限时授权凭据；不应记录完整签名 URL。
+初始化服务目前使用同一组 RustFS 凭据；接入真实用户前应将初始化管理凭据与受限运行凭据拆分。
+
+详见 [架构与演进](docs/architecture.md)、[旧原型评估](docs/legacy-review.md)。
