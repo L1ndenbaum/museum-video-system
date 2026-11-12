@@ -22,6 +22,7 @@ RustFS、数据库、Python 后端没有宿主发布端口。前端产物是纯�
 
 `api` 处理 HTTP 和异常语义，`videos` 承载上传/视频应用服务与关系模型，`storage` 适配 S3。
 Dishka 管理 APP 级配置、数据库 engine、存储 client，以及 REQUEST 级 session 和服务；所有资源由容器关闭。
+对象存储使用 PyPI 发布的 `stellarmesh-objectstorage==0.1.0` 异步客户端，启动时在应用事件循环中打开，生命周期结束时释放。保留项目的 `ObjectStorage` 端口，SDK 的错误与元数据在适配器内映射为业务契约。
 数据库迁移和存储初始化是显式的一次性 Compose 服务，不在每个 HTTP worker 启动时执行 DDL。
 不引入只有一次转发的通用 repository/unit-of-work 框架；跨模块事务和复杂领域出现后再收敛接口。
 
@@ -29,6 +30,7 @@ Dishka 管理 APP 级配置、数据库 engine、存储 client，以及 REQUEST 
 
 1. 客户端声明文件名、MIME、字节数；后端检查上限并分配随机 UUID 对象键，不接受客户端对象路径。
 2. 后端使用浏览器可访问的对象 origin 生成 SigV4 PUT；Content-Type 和 Content-Length 纳入签名。
+   公网 origin 通过 SDK 的 `presign_endpoint` 设置；上传会话使用 SDK 返回的过期时间和请求头。浏览器禁止自行设置的 Content-Length 从响应头集合中移除，但仍参与签名，由实际请求体生成。
 3. 浏览器直接发送视频流。网关保留路径和查询参数，并通过 SDK RoundTripper 恢复配置中的签名 Host。
 4. 完成确认时，后端锁定视频记录，HEAD 验证字节数和 MIME，保存 RustFS `VersionId`。
 5. 重复确认直接返回已登记记录。预签名重放可以创建新对象版本，但不能改变已登记输入版本。
@@ -36,6 +38,7 @@ Dishka 管理 APP 级配置、数据库 engine、存储 client，以及 REQUEST 
 
 HEAD 验证的是存储元数据，不证明视频可解码或 MIME 真实。后续入分析队列之前，需要由受资源限制的 ffprobe/FFmpeg 任务校验媒体。
 当前上传会话过期后不可确认。未完成的上传记录、无引用对象版本不会自动清理；保留到引入明确的回收任务与保留期。
+发布版 SDK 将预签名有效期限制为 60～3600 秒，项目配置校验同步采用这一范围，默认仍为一小时。
 不要直接给桶添加「删除全部非当前版本」的生命周期规则，因为已登记版本可能已非最新版本。
 当前无浏览器刷新后的上传恢复/分片续传；同一次页面会话的确认失败可单独重试。
 
@@ -62,3 +65,11 @@ HEAD 验证的是存储元数据，不证明视频可解码或 MIME 真实。后
 - Go 测试覆盖路由边界、错误信封、S3 路径/查询/Host；完整签名通过真实 RustFS 验证。
 - `scripts/smoke_upload.py` 验证 CORS、PUT、VersionId、并发确认和列表，不读取或修改旧 `data/`。
 - RustFS 选用核验时最新正式版本 [1.0.5](https://github.com/RustFS/RustFS/releases/tag/1.0.5)，不使用 preview 或 latest。
+
+## 日志边界
+
+使用 `stellarmesh-logging==0.5.1` 的标准库 Formatter；Handler、进程入口、级别和输出流由项目装配。local 默认 Pretty，prod 默认单行 JSON，统一写 stdout。
+日志不引入远程采集服务，也不承担业务审计事务。HTTP 访问事件沿用网关日志；后端记录应用事件、依赖故障和服务生命周期。
+
+SDK 只按字段清洗，不扫描任意消息和异常字符串。项目 Handler 的过滤器复制 LogRecord，将异常转换为类型、cause 类型链和栈位置；生命周期错误在进入 Starlette 的预格式化消息边界前转换为安全通用异常。初始化和迁移命令在记录失败后以非零状态退出。
+应用的 DEBUG 配置不下放给 Boto、HTTP 客户端或 SQL 诊断日志，避免请求头与参数进入消息正文。

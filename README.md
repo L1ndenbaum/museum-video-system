@@ -9,6 +9,7 @@
 - Go 业务网关使用公开发布的 `stellarmesh-sdk/sdk/go/gateway v0.5.1`。
 - React **19**、Vite、Tailwind CSS **4**、shadcn/ui、TanStack Query；HTTP 使用 `@stellarmesh/sdk@0.3.1`。
 - RustFS **1.0.5** 私有存储桶、预签名 PUT、版本固定、大小/类型校验及幂等确认。
+- 对象操作使用 PyPI `stellarmesh-objectstorage==0.1.0`，日志使用 `stellarmesh-logging==0.5.1`。
 - OpenAPI 导出 + `openapi-typescript` DTO 生成；Ruff / mypy / Oxlint / Oxfmt。
 
 ## 本地启动
@@ -94,6 +95,7 @@ Vite 把 `/api` 代理到本地网关 18000，上传继续使用预签名对象�
 
 OpenAPI、健康检查使用 GET；对象传输保留原生 S3 的 PUT / GET / HEAD / OPTIONS 和响应格式。
 当前采用单次 PUT，默认上限 2 GiB；大文件分片、断点续传将在业务需要时增加。
+预签名有效期通过 `MUSEUM_UPLOAD_EXPIRY_SECONDS` 配置，范围为 60～3600 秒，与对象存储 SDK 的发布版契约一致。
 
 ```ts
 // entities/video/api/requests.ts：DTO 来自生成的 components["schemas"]
@@ -105,6 +107,22 @@ const result = await videoApi.requestVideos({ body: { limit: 20, offset: 0 } });
 ```
 
 项目的轻量适配器把 `{ body }` 解包给 SDK，在线上传输裸 DTO。成功响应由 SDK 按 `code === "SUCCESS"` 解包，避免使用 SDK 默认的数字成功码规则。
+
+## 后端对象存储与日志
+
+HTTP 服务通过 Dishka 在应用生命周期内打开、复用和关闭 Stellarmesh `AsyncClient`。SDK 分别配置内部存储端点和浏览器签名端点，负责签名、对象元数据与桶连通性检查。
+桶创建、CORS 和版本控制属于 SDK 明确排除的管理能力，继续由独立 `storage-init` 命令使用 Boto3 管理 API 完成。原有对象键和已登记版本保持兼容。
+
+容器统一通过 `python -m museum` 启动，由该入口为应用与 Uvicorn 装配日志。初始化命令和 Alembic 使用相同 Formatter：
+
+| 配置 | 行为 |
+| --- | --- |
+| `MUSEUM_LOG_FORMAT=auto` | 默认值；local 使用 Pretty，prod 使用单行 JSON |
+| `MUSEUM_LOG_FORMAT=pretty/json` | 显式指定格式，模板分别使用 pretty 和 json |
+| `MUSEUM_LOG_LEVEL=INFO` | 应用日志级别，可选 DEBUG、INFO、WARNING、ERROR、CRITICAL |
+
+日志包含 `service`、`environment`，HTTP 服务错误附带错误码、路由模板和合法请求 ID。凭据字段、签名地址字段由 SDK 脱敏；异常仅记录类型、cause 类型链和栈位置，不展开异常正文。消息正文不能拼接凭据或签名 URL，Formatter 不扫描任意文本。
+访问日志由业务网关记录，Uvicorn 不重复输出带查询串的访问日志；应用 DEBUG 不开启 Boto/HTTP 客户端的签名诊断日志。
 
 ## 生产部署配置
 

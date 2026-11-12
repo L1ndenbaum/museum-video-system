@@ -43,3 +43,15 @@ Python 测试存在 Starlette 对旧 `httpx` 测试客户端的弃用提示，�
 - 验收临时使用的 CORS origin 已恢复为 `.env.local` 中的 `http://localhost:18080`；验收后停止开发预览和本项目容器，保留命名卷。
 
 页面完整性与真实业务能力须区分：正式环境的 AI 编目、知识管理、图谱、应用市场和开放平台仍为空态；演示入口中的对应交互只修改内存状态。
+
+## 后端 Stellarmesh Python SDK 接入验收
+
+- 通过 PyPI 元数据和实际安装包确认 `stellarmesh-objectstorage==0.1.0`、`stellarmesh-logging==0.5.1`；SDK 代码来自虚拟环境的发布制品，不引用邻仓库。
+- 依赖按 SDK 约束解析为 aioboto3 15.5.0、Boto3/Botocore 1.40.61，锁文件与相应类型包同步更新。
+- 后端 Ruff、mypy 通过；原有 API 测试与新增 SDK、日志、生命周期测试合计 25 个用例通过。
+- 新镜像中真实 RustFS 直传、CORS、VersionId、PostgreSQL 并发确认与列表通过；现有前端在浏览器中完成上传，未修改前端代码。
+- OpenAPI 导出与已提交契约逐字一致，不需要重新生成前端 DTO。
+- 应用、Uvicorn、迁移和存储初始化进程日志使用统一 SDK 格式；容器验收使用 JSON，另有测试验证 local Pretty、prod 默认 JSON、级别过滤、字段脱敏、异常正文隔离和重复配置不重复输出。
+- 存储 SDK 不覆盖桶管理，创建桶、CORS 和版本控制仍保留在独立初始化命令。
+
+本轮只验证本机独立 Compose 环境。验收后停止本项目容器，保留命名卷和测试视频。
