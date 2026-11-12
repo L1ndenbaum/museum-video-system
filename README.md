@@ -21,6 +21,8 @@ docker compose --env-file .env.local -f compose.yaml -f compose.local.yaml up -d
 ```
 
 - 页面：<http://localhost:18080>
+- 正式工作台：<http://localhost:18080/workbench>
+- 交互演示：<http://localhost:18080/demo/workbench>（仅示例数据，刷新后重置）
 - API 文档：<http://localhost:18080/api/docs>
 - OpenAPI：<http://localhost:18080/api/openapi.json>
 - 网关就绪检查：<http://localhost:18000/health/ready>
@@ -68,7 +70,9 @@ make gateway-check
 make frontend-check
 ```
 
-调整 API 后提交 `contracts/openapi.json` 与 `frontend/src/api/schema.d.ts`。可在 CI 使用 `make api && git diff --exit-code -- contracts frontend/src/api/schema.d.ts` 防止契约漂移。
+调整 API 后提交 `contracts/openapi.json` 与 `frontend/src/shared/api/schema.d.ts`。可在 CI 使用 `make api && git diff --exit-code -- contracts frontend/src/shared/api/schema.d.ts` 防止契约漂移。
+
+前端按 FSD 页面优先方式组织，UI 放在所属模块的 `ui/`；`pnpm check` 同时检查分层、切片隔离和公共入口。正式页面接真实上传/列表，其余能力显示空态；完整原型交互位于独立的 `/demo/` 入口。目录与浏览器测试说明见 [前端架构](docs/frontend.md)。
 
 前端热更新：先启动 Compose，再将 `.env.local` 的 `MUSEUM_PUBLIC_ORIGIN` 改为 `http://localhost:5173`，执行 `docker compose --env-file .env.local run --rm storage-init` 更新桶 CORS，然后运行 `pnpm dev`。
 Vite 把 `/api` 代理到本地网关 18000，上传继续使用预签名对象入口 18081。回到 Compose 页面时恢复 origin 并再次执行初始化命令。
@@ -92,11 +96,11 @@ OpenAPI、健康检查使用 GET；对象传输保留原生 S3 的 PUT / GET / H
 当前采用单次 PUT，默认上限 2 GiB；大文件分片、断点续传将在业务需要时增加。
 
 ```ts
-// features/videos/api.ts：DTO 来自生成的 components["schemas"]
+// entities/video/api/requests.ts：DTO 来自生成的 components["schemas"]
 export const requestVideos = http.post<ListVideosRequest, ListVideosResponse>("/videos/list");
 
 // 使用方
-import * as videoApi from "@/features/videos/api";
+import * as videoApi from "@/entities/video";
 const result = await videoApi.requestVideos({ body: { limit: 20, offset: 0 } });
 ```
 
