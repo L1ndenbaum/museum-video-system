@@ -2,7 +2,7 @@
 !.env.local.example
 !.env.prod.example
 .local/
-data/
+/data/
 .venv/
 __pycache__/
 *.py[cod]
