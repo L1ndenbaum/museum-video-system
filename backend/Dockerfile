@@ -10,4 +10,4 @@ RUN uv sync --frozen --no-dev && useradd --uid 10001 --create-home app
 USER app
 ENV PATH="/app/.venv/bin:$PATH"
 EXPOSE 8000
-CMD ["uvicorn", "museum.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--no-proxy-headers"]
+CMD ["python", "-m", "museum"]

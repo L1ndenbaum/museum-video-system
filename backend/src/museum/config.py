@@ -9,6 +9,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="MUSEUM_", extra="ignore")
 
     environment: Literal["local", "prod"] = "local"
+    log_format: Literal["auto", "pretty", "json"] = "auto"
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     database_url: SecretStr = SecretStr(
         "postgresql+psycopg://museum:museum-local@localhost:5432/museum"
     )
@@ -22,7 +24,7 @@ class Settings(BaseSettings):
     storage_secret_key: SecretStr = SecretStr("museum-local-change-me")
     public_origin: str = "http://localhost:18080"
     upload_max_bytes: int = Field(default=2 * 1024**3, ge=1, le=5 * 1024**3)
-    upload_expiry_seconds: int = Field(default=3600, ge=60, le=86400)
+    upload_expiry_seconds: int = Field(default=3600, ge=60, le=3600)
 
     @model_validator(mode="after")
     def validate_endpoints(self) -> "Settings":

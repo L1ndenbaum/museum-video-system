@@ -1,12 +1,50 @@
+import logging
+from typing import TYPE_CHECKING
+
+import boto3
+from botocore.config import Config
 from botocore.exceptions import ClientError
 
 from museum.config import Settings
-from museum.storage.s3 import s3_client
+from museum.logging_config import configure_logging
+
+if TYPE_CHECKING:
+    from mypy_boto3_s3 import S3Client
+
+# 作为 python -m 入口时 __name__ 是 __main__，仍使用应用命名空间以遵循配置级别。
+logger = logging.getLogger("museum.storage.bootstrap")
+
+
+def admin_client(settings: Settings) -> "S3Client":
+    # SDK 明确不管理桶。只有初始化命令使用管理 API，HTTP 服务只通过 SDK 操作对象。
+    return boto3.client(
+        "s3",
+        endpoint_url=settings.storage_endpoint,
+        aws_access_key_id=settings.storage_access_key.get_secret_value(),
+        aws_secret_access_key=settings.storage_secret_key.get_secret_value(),
+        region_name=settings.storage_region,
+        config=Config(
+            signature_version="s3v4",
+            s3={"addressing_style": "path"},
+            connect_timeout=5,
+            read_timeout=15,
+            retries={"total_max_attempts": 3, "mode": "standard"},
+        ),
+    )
 
 
 def main() -> None:
     settings = Settings()
-    client = s3_client(settings, settings.storage_endpoint)
+    configure_logging(settings, service="museum-storage-init")
+    try:
+        bootstrap(settings)
+    except Exception:
+        logger.error("对象存储初始化失败", exc_info=True)
+        raise SystemExit(1) from None
+
+
+def bootstrap(settings: Settings) -> None:
+    client = admin_client(settings)
     bucket = settings.storage_bucket
     try:
         try:
@@ -30,7 +68,7 @@ def main() -> None:
                 ]
             },
         )
-        print(f"存储桶 {bucket} 已就绪，版本控制已启用")
+        logger.info("存储桶已就绪", extra={"bucket": bucket, "versioning": "Enabled"})
     finally:
         client.close()
 

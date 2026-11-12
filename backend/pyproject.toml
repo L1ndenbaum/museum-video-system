@@ -12,13 +12,17 @@ dependencies = [
   "psycopg[binary]>=3.2,<4",
   "alembic>=1.15,<2",
   "boto3>=1.37,<2",
+  "aioboto3==15.5.0",
+  "stellarmesh-objectstorage==0.1.0",
+  "stellarmesh-logging==0.5.1",
 ]
 
 [dependency-groups]
 dev = [
   "ruff>=0.12,<1",
   "mypy>=1.15,<2",
-  "boto3-stubs[s3]>=1.37,<2",
+  "boto3-stubs[s3]>=1.40.46,<1.40.62",
+  "types-aioboto3[s3]>=15.5,<16",
   "pytest>=8,<10",
   "httpx>=0.28,<1",
   "aiosqlite>=0.21,<1",

@@ -1,16 +1,14 @@
-import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Protocol
+from datetime import datetime
+from typing import Protocol
 
-import boto3
-from botocore.config import Config
-from botocore.exceptions import BotoCoreError, ClientError
+import aioboto3
+from stellarmesh_objectstorage import AsyncClient, ClientConfig, NotFoundError, StorageError
 
 from museum.api.contracts import AppError
 from museum.config import Settings
-
-if TYPE_CHECKING:
-    from mypy_boto3_s3 import S3Client
 
 
 @dataclass(frozen=True)
@@ -20,67 +18,71 @@ class ObjectInfo:
     version: str | None
 
 
+@dataclass(frozen=True, repr=False)
+class UploadTicket:
+    url: str
+    headers: dict[str, str]
+    expires_at: datetime
+
+
 class ObjectStorage(Protocol):
-    async def presign(self, key: str, content_type: str, size: int) -> str: ...
+    async def presign(self, key: str, content_type: str, size: int) -> UploadTicket: ...
 
     async def inspect(self, key: str) -> ObjectInfo: ...
 
     async def ready(self) -> None: ...
 
 
-def s3_client(settings: Settings, endpoint: str) -> "S3Client":
-    return boto3.client(
-        "s3",
-        endpoint_url=endpoint,
+@asynccontextmanager
+async def open_storage(settings: Settings) -> AsyncIterator[ObjectStorage]:
+    config = ClientConfig(
+        bucket=settings.storage_bucket,
+        region=settings.storage_region,
+        endpoint=settings.storage_endpoint,
+        presign_endpoint=settings.storage_public_endpoint,
+        use_path_style=True,
+        connect_timeout=5,
+        read_timeout=15,
+        max_attempts=3,
+        default_presign_ttl=settings.upload_expiry_seconds,
+    )
+    session = aioboto3.Session(
         aws_access_key_id=settings.storage_access_key.get_secret_value(),
         aws_secret_access_key=settings.storage_secret_key.get_secret_value(),
-        region_name=settings.storage_region,
-        config=Config(
-            signature_version="s3v4",
-            s3={"addressing_style": "path"},
-            connect_timeout=5,
-            read_timeout=15,
-            retries={"max_attempts": 2, "mode": "standard"},
-        ),
     )
+    # SDK 持有内部请求和公网签名两套连接；在同一事件循环内打开、复用并关闭。
+    async with AsyncClient(config, session=session) as client:
+        yield S3Storage(client)
 
 
 class S3Storage:
-    def __init__(self, settings: Settings) -> None:
-        self.settings = settings
-        self.client = s3_client(settings, settings.storage_endpoint)
-        # 签名使用公网 origin；内部校验使用容器地址，不能签名后替换 URL。
-        self.signer = s3_client(settings, settings.storage_public_endpoint)
+    def __init__(self, client: AsyncClient) -> None:
+        self.client = client
 
-    def close(self) -> None:
-        self.client.close()
-        self.signer.close()
-
-    async def presign(self, key: str, content_type: str, size: int) -> str:
-        return await asyncio.to_thread(
-            self.signer.generate_presigned_url,
-            "put_object",
-            Params={
-                "Bucket": self.settings.storage_bucket,
-                "Key": key,
-                "ContentType": content_type,
-                "ContentLength": size,
-            },
-            ExpiresIn=self.settings.upload_expiry_seconds,
-        )
+    async def presign(self, key: str, content_type: str, size: int) -> UploadTicket:
+        try:
+            request = await self.client.presign_put(key, content_type=content_type, size=size)
+        except StorageError as exc:
+            raise AppError("STORAGE_UNAVAILABLE", "对象存储暂不可用", 503) from exc
+        # Content-Length 仍参与 SDK 签名，但由浏览器根据 File 请求体生成，不能交给 JS 设置。
+        headers = {
+            name: value
+            for name, value in request.headers.items()
+            if name.lower() != "content-length"
+        }
+        return UploadTicket(request.url, headers, request.expires_at)
 
     async def inspect(self, key: str) -> ObjectInfo:
         try:
-            obj = await asyncio.to_thread(
-                self.client.head_object, Bucket=self.settings.storage_bucket, Key=key
-            )
-        except ClientError as exc:
-            if exc.response["Error"].get("Code") in {"404", "NoSuchKey", "NotFound"}:
-                raise AppError("UPLOAD_NOT_FOUND", "对象尚未上传完成", 409) from exc
+            obj = await self.client.stat(key)
+        except NotFoundError as exc:
+            raise AppError("UPLOAD_NOT_FOUND", "对象尚未上传完成", 409) from exc
+        except StorageError as exc:
             raise AppError("STORAGE_UNAVAILABLE", "对象存储暂不可用", 503) from exc
-        except BotoCoreError as exc:
-            raise AppError("STORAGE_UNAVAILABLE", "对象存储暂不可用", 503) from exc
-        return ObjectInfo(obj["ContentLength"], obj.get("ContentType", ""), obj.get("VersionId"))
+        return ObjectInfo(obj.size, obj.content_type or "", obj.version_id)
 
     async def ready(self) -> None:
-        await asyncio.to_thread(self.client.head_bucket, Bucket=self.settings.storage_bucket)
+        try:
+            await self.client.check()
+        except StorageError as exc:
+            raise AppError("STORAGE_UNAVAILABLE", "对象存储暂不可用", 503) from exc

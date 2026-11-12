@@ -1,4 +1,5 @@
 import logging
+import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -13,8 +14,20 @@ from museum.api.contracts import AppError, ErrorEnvelope
 from museum.api.routes import health_router, router
 from museum.config import Settings
 from museum.providers import AppProvider
+from museum.storage.s3 import ObjectStorage
 
 logger = logging.getLogger(__name__)
+
+
+def error_fields(request: Request, code: str) -> dict[str, object]:
+    fields: dict[str, object] = {"code": code, "method": request.method}
+    request_id = request.headers.get("x-request-id", "")
+    if re.fullmatch(r"[A-Za-z0-9_-]{1,128}", request_id):
+        fields["request_id"] = request_id
+    route = request.scope.get("route")
+    if route is not None:
+        fields["route"] = route.path
+    return fields
 
 
 class SettingsProvider(Provider):
@@ -31,8 +44,20 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        yield
-        await app.state.dishka_container.close()
+        try:
+            try:
+                await app.state.dishka_container.get(ObjectStorage)
+            except Exception:
+                logger.error("服务资源初始化失败", exc_info=True)
+                # Starlette 会把生命周期异常格式化为消息正文，先隔离底层敏感诊断。
+                raise RuntimeError("服务资源初始化失败") from None
+            yield
+        finally:
+            try:
+                await app.state.dishka_container.close()
+            except Exception:
+                logger.error("服务资源释放失败", exc_info=True)
+                raise RuntimeError("服务资源释放失败") from None
 
     app = FastAPI(
         title="Museum Video API",
@@ -47,7 +72,9 @@ def create_app(
     setup_dishka(container, app)
 
     @app.exception_handler(AppError)
-    async def app_error(_request: Request, exc: AppError) -> JSONResponse:
+    async def app_error(request: Request, exc: AppError) -> JSONResponse:
+        if exc.status >= 500:
+            logger.error("服务依赖请求失败", extra=error_fields(request, exc.code), exc_info=exc)
         return JSONResponse(
             ErrorEnvelope(code=exc.code, message=exc.message).model_dump(), status_code=exc.status
         )
@@ -68,8 +95,8 @@ def create_app(
         )
 
     @app.exception_handler(Exception)
-    async def internal_error(_request: Request, exc: Exception) -> JSONResponse:
-        logger.error("请求处理失败", exc_info=exc)
+    async def internal_error(request: Request, exc: Exception) -> JSONResponse:
+        logger.error("请求处理失败", extra=error_fields(request, "INTERNAL_ERROR"), exc_info=exc)
         return JSONResponse(
             ErrorEnvelope(code="INTERNAL_ERROR", message="服务暂时无法处理请求").model_dump(),
             status_code=500,

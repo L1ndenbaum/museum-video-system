@@ -1,4 +1,4 @@
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from uuid import uuid4
 
 from sqlalchemy import func, select
@@ -35,16 +35,16 @@ class VideoService:
             size_bytes=request.size_bytes,
             status="uploading",
             created_at=now,
-            expires_at=now + timedelta(seconds=self.settings.upload_expiry_seconds),
         )
         video.object_key = f"videos/{video.id}/source"
-        url = await self.storage.presign(video.object_key, video.content_type, video.size_bytes)
+        ticket = await self.storage.presign(video.object_key, video.content_type, video.size_bytes)
+        video.expires_at = ticket.expires_at
         self.session.add(video)
         await self.session.commit()
         return CreateUploadResponse(
             video_id=video.id,
-            upload_url=url,
-            headers={"Content-Type": video.content_type},
+            upload_url=ticket.url,
+            headers=ticket.headers,
             expires_at=video.expires_at,
         )
 

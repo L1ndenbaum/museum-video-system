@@ -14,7 +14,7 @@ from museum.app import SettingsProvider, create_app
 from museum.config import Settings
 from museum.db import Base, create_engine
 from museum.providers import AppProvider
-from museum.storage.s3 import ObjectInfo, ObjectStorage
+from museum.storage.s3 import ObjectInfo, ObjectStorage, UploadTicket
 from museum.videos.models import Video
 
 
@@ -23,8 +23,12 @@ class FakeStorage:
     exists = False
     inspections = 0
 
-    async def presign(self, key: str, content_type: str, size: int) -> str:
-        return f"http://storage.test/museum-media/{key}?signature=example"
+    async def presign(self, key: str, content_type: str, size: int) -> UploadTicket:
+        return UploadTicket(
+            f"http://storage.test/museum-media/{key}?signature=example",
+            {"Content-Type": content_type},
+            datetime.now(UTC) + timedelta(hours=1),
+        )
 
     async def inspect(self, key: str) -> ObjectInfo:
         self.inspections += 1
