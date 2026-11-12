@@ -7,23 +7,24 @@
     "dev": "vite --host 0.0.0.0",
     "build": "tsc -b && vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "check": "oxlint --deny-warnings && oxfmt --check . && tsc -b",
+    "check": "pnpm check:architecture && oxlint --deny-warnings && oxfmt --check . && tsc -b",
     "format": "oxfmt .",
-    "api:generate": "openapi-typescript ../contracts/openapi.json -o src/api/schema.d.ts && oxfmt src/api/schema.d.ts"
+    "api:generate": "openapi-typescript ../contracts/openapi.json -o src/shared/api/schema.d.ts && oxfmt src/shared/api/schema.d.ts",
+    "check:architecture": "node scripts/check-architecture.mjs",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@radix-ui/react-dialog": "1.3.1",
     "@radix-ui/react-slot": "1.5.0",
     "@stellarmesh/sdk": "0.3.1",
     "@tanstack/react-query": "5.107.1",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
-    "lucide-react": "1.72.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "tailwind-merge": "3.7.0",
-    "@radix-ui/react-dialog": "1.3.1",
     "react-router-dom": "^7.18.5",
-    "remixicon": "4.5.0"
+    "remixicon": "4.5.0",
+    "tailwind-merge": "3.7.0"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",
