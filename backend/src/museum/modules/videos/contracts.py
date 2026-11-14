@@ -49,3 +49,26 @@ class ListVideosRequest(DTO):
 class ListVideosResponse(DTO):
     items: list[VideoResponse]
     total: int
+
+
+class StartMultipartRequest(CreateUploadRequest):
+    request_id: UUID
+
+
+class MultipartPartRequest(CompleteUploadRequest):
+    part_number: int = Field(ge=1, le=10000)
+
+
+class MultipartSession(DTO):
+    video_id: UUID
+    part_size: int
+    part_count: int
+    uploaded_parts: list[int]
+    expires_at: datetime
+    status: Literal["uploading", "uploaded"]
+
+
+class PartTicket(DTO):
+    url: str
+    headers: dict[str, str]
+    expires_at: datetime

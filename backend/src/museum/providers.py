@@ -4,6 +4,7 @@ from dishka import Provider, Scope, from_context, provide
 
 from museum.modules.accounts.service import AccountService, Passwords
 from museum.modules.videos.config import UploadConfig
+from museum.modules.videos.multipart import MultipartService
 from museum.modules.videos.service import VideoService
 from museum.shared.config.settings import Settings
 from museum.shared.db.config import DatabaseConfig
@@ -36,4 +37,5 @@ class AppProvider(Provider):
 
     passwords = provide(Passwords, scope=Scope.APP)
     accounts = provide(AccountService, scope=Scope.REQUEST)
+    multipart = provide(MultipartService, scope=Scope.REQUEST)
     service = provide(VideoService, scope=Scope.REQUEST)

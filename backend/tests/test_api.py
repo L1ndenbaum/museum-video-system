@@ -2,6 +2,7 @@ import asyncio
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock
+from uuid import uuid4
 
 import pytest
 from dishka import Provider, Scope, make_async_container, provide
@@ -15,6 +16,7 @@ from museum.providers import AppProvider, SettingsProvider
 from museum.shared.config.settings import Settings
 from museum.shared.db.db import Base, DatabaseProvider, open_engine
 from museum.shared.storage.errors import ObjectNotFoundError, StorageUnavailableError
+from museum.shared.storage.parts import StoredPart
 from museum.shared.storage.s3 import ObjectInfo, ObjectStorage, UploadTicket
 
 
@@ -187,3 +189,28 @@ def test_openapi_and_error_envelope(api):
     response = client.get("/not-found")
     assert response.json() == {"code": "HTTP_404", "message": "请求无法处理", "data": None}
     assert client.get("/health/ready").status_code == 200
+
+
+def test_multipart_recovers_merge_after_lost_storage_response(api):
+    client, storage, _ = api
+    headers = {"X-User-ID": str(uuid4())}
+    storage.begin = AsyncMock(return_value="upload-id")
+    storage.parts = AsyncMock(side_effect=[[StoredPart(1, 42, '"etag"')], ObjectNotFoundError()])
+    storage.merge = AsyncMock(side_effect=StorageUnavailableError)
+    storage.inspect.side_effect = None
+    storage.inspect.return_value = ObjectInfo(42, "video/mp4", "merged-version")
+    declaration = {
+        "request_id": str(uuid4()),
+        "filename": "recover.mp4",
+        "content_type": "video/mp4",
+        "size_bytes": 42,
+    }
+    start = client.post("/api/v1/uploads/multipart/start", json=declaration, headers=headers)
+    body = {"video_id": start.json()["data"]["video_id"]}
+    uncertain = client.post("/api/v1/uploads/multipart/complete", json=body, headers=headers)
+    assert uncertain.status_code == 503
+    assert client.post("/api/v1/videos/list", json={}).json()["data"]["total"] == 0
+    recovered = client.post("/api/v1/uploads/multipart/complete", json=body, headers=headers)
+    assert recovered.json()["data"]["status"] == "uploaded"
+    assert client.post("/api/v1/videos/list", json={}).json()["data"]["total"] == 1
+    storage.merge.assert_awaited_once()

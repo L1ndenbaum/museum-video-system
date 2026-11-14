@@ -69,6 +69,11 @@ func NewHandler(c Config, store sessionStore, redisReady func(context.Context) e
 	}
 	routes = append(routes,
 		sdk.Route{Name: "api", Match: sdk.RouteMatch{PathPrefix: "/api/"}, Upstream: "backend", Access: sdk.AccessProtected, MaxBodyBytes: 1 << 20},
+		// SDK 的 UploadPart 只签编号和 uploadId。入口限制单个分片的传输体积；
+		// 合并前由后端检查实际分片尺寸（含末片），旧单次 PUT 使用原有整文件上限。
+		sdk.Route{Name: "upload-part", Match: sdk.RouteMatch{
+			PathPrefix: "/" + c.Bucket + "/videos/multipart/", Methods: []string{"PUT"},
+		}, Upstream: "storage", Access: sdk.AccessPublic, MaxBodyBytes: min(int64(8<<20), c.UploadMaxBytes)},
 		sdk.Route{Name: "objects", Match: sdk.RouteMatch{
 			PathPrefix: "/" + c.Bucket + "/videos/", Methods: []string{"PUT", "GET", "HEAD", "OPTIONS"},
 		}, Upstream: "storage", Access: sdk.AccessPublic, MaxBodyBytes: c.UploadMaxBytes},

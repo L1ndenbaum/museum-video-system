@@ -54,7 +54,7 @@ def test_sdk_metadata_preserves_confirmed_version():
         client.stat.return_value = SDKObjectInfo(
             key="videos/id/source", size=42, content_type="video/mp4", version_id="stored-version"
         )
-        info = await S3Storage(client).inspect("videos/id/source")
+        info = await S3Storage(client, AsyncMock(), "test-bucket").inspect("videos/id/source")
         assert (info.size, info.content_type, info.version) == (42, "video/mp4", "stored-version")
 
     asyncio.run(run())
@@ -73,7 +73,7 @@ def test_inspect_distinguishes_missing_object_from_storage_failure(exception, ex
         client = AsyncMock(spec=AsyncClient)
         client.stat.side_effect = exception
         with pytest.raises(expected_error):
-            await S3Storage(client).inspect("videos/id/source")
+            await S3Storage(client, AsyncMock(), "test-bucket").inspect("videos/id/source")
 
     asyncio.run(run())
 
@@ -83,7 +83,7 @@ def test_sdk_cancellation_is_not_converted_to_business_error():
         client = AsyncMock(spec=AsyncClient)
         client.stat.side_effect = asyncio.CancelledError
         with pytest.raises(asyncio.CancelledError):
-            await S3Storage(client).inspect("videos/id/source")
+            await S3Storage(client, AsyncMock(), "test-bucket").inspect("videos/id/source")
 
     asyncio.run(run())
 

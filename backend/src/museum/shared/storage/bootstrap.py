@@ -11,6 +11,7 @@ from museum.shared.storage.config import StorageConfig
 
 if TYPE_CHECKING:
     from mypy_boto3_s3 import S3Client
+    from mypy_boto3_s3.type_defs import LifecycleRuleTypeDef
 
 # 作为 python -m 入口时 __name__ 是 __main__，仍使用应用命名空间以遵循配置级别。
 logger = logging.getLogger("museum.storage.bootstrap")
@@ -31,6 +32,31 @@ def admin_client(settings: StorageConfig) -> "S3Client":
             read_timeout=15,
             retries={"total_max_attempts": 3, "mode": "standard"},
         ),
+    )
+
+
+def configure_multipart_cleanup(client: "S3Client", bucket: str) -> None:
+    rule_id = "museum-abort-incomplete-video-parts"
+    try:
+        existing = client.get_bucket_lifecycle_configuration(Bucket=bucket).get("Rules", [])
+    except ClientError as exc:
+        if exc.response["Error"].get("Code") != "NoSuchLifecycleConfiguration":
+            raise
+        existing = []
+    # 仅清理未合并的分片。保留其他桶规则、已完成对象及其历史版本。
+    rule: LifecycleRuleTypeDef = {
+        "ID": rule_id,
+        "Filter": {"Prefix": "videos/multipart/"},
+        "Status": "Enabled",
+        "AbortIncompleteMultipartUpload": {"DaysAfterInitiation": 8},
+    }
+    if rule in existing:
+        return
+    client.put_bucket_lifecycle_configuration(
+        Bucket=bucket,
+        LifecycleConfiguration={
+            "Rules": [*[item for item in existing if item.get("ID") != rule_id], rule]
+        },
     )
 
 
@@ -69,6 +95,7 @@ def bootstrap(settings: StorageConfig, public_origin: str) -> None:
                 ]
             },
         )
+        configure_multipart_cleanup(client, bucket)
         logger.info("存储桶已就绪", extra={"bucket": bucket, "versioning": "Enabled"})
     finally:
         client.close()

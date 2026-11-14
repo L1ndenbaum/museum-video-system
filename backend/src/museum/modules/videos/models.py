@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import BigInteger, DateTime, String
+from sqlalchemy import BigInteger, DateTime, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from museum.shared.db.db import Base
@@ -10,6 +10,12 @@ from museum.shared.db.db import Base
 class Video(Base):
     __tablename__ = "videos"
 
+    __table_args__ = (UniqueConstraint("owner_id", "request_id", name="uq_videos_upload_request"),)
+    # 旧资料及单次 PUT 会话保留空值，按原协议完成。
+    owner_id: Mapped[UUID | None] = mapped_column(ForeignKey("accounts.id"))
+    request_id: Mapped[UUID | None]
+    multipart_id: Mapped[str | None] = mapped_column(String(1024))
+    part_size: Mapped[int | None]
     id: Mapped[UUID] = mapped_column(primary_key=True)
     filename: Mapped[str] = mapped_column(String(255))
     content_type: Mapped[str] = mapped_column(String(100))

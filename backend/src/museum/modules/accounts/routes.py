@@ -1,23 +1,14 @@
-from uuid import UUID
-
 from dishka.integrations.fastapi import DishkaRoute, FromDishka
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
 from museum.modules.accounts.contracts import AccountCredentials, AccountInfo
 from museum.modules.accounts.service import AccountService
-from museum.shared.http.contracts import ApiEnvelope, AppError
+from museum.shared.http.contracts import ApiEnvelope
+from museum.shared.http.identity import gateway_identity
 from museum.shared.http.response import success_response
 
 router = APIRouter(prefix="/auth", tags=["auth"], route_class=DishkaRoute)
-
-
-def gateway_identity(request: Request) -> UUID:
-    # 后端仅在内部网络提供服务，网关在转发前覆盖客户端传入的身份头。
-    try:
-        return UUID(request.headers.get("X-User-ID", ""))
-    except ValueError as exc:
-        raise AppError("SESSION_REQUIRED", "请先登录", 401) from exc
 
 
 @router.post("/register", operation_id="registerAccount", response_model=ApiEnvelope[AccountInfo])

@@ -10,17 +10,20 @@ from museum.modules.videos.contracts import (
     ListVideosResponse,
     VideoResponse,
 )
+from museum.modules.videos.multipart_routes import router as multipart_router
 from museum.modules.videos.service import VideoService
 from museum.shared.http.contracts import ApiEnvelope
 from museum.shared.http.response import success_response
 
 router = APIRouter(route_class=DishkaRoute)
+router.include_router(multipart_router)
 
 
 @router.post(
     "/uploads/create",
     tags=["uploads"],
     operation_id="createUpload",
+    deprecated=True,
     response_model=ApiEnvelope[CreateUploadResponse],
 )
 async def create_upload(
@@ -35,6 +38,7 @@ async def create_upload(
     "/uploads/complete",
     tags=["uploads"],
     operation_id="completeUpload",
+    deprecated=True,
     response_model=ApiEnvelope[VideoResponse],
 )
 async def complete_upload(

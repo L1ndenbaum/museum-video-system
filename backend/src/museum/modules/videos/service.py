@@ -60,7 +60,7 @@ class VideoService:
             video = await self.session.scalar(
                 select(Video).where(Video.id == request.video_id).with_for_update()
             )
-            if video is None:
+            if video is None or video.request_id is not None:
                 raise AppError("VIDEO_NOT_FOUND", "视频不存在", 404)
             if video.status == "uploaded":
                 return VideoResponse.model_validate(video)
