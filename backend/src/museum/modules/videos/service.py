@@ -4,7 +4,6 @@ from uuid import uuid4
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from museum.modules.storage.s3 import ObjectStorage
 from museum.modules.videos.config import UploadConfig
 from museum.modules.videos.contracts import (
     CompleteUploadRequest,
@@ -16,6 +15,8 @@ from museum.modules.videos.contracts import (
 )
 from museum.modules.videos.models import Video
 from museum.shared.http.contracts import AppError
+from museum.shared.storage.errors import ObjectNotFoundError
+from museum.shared.storage.s3 import ObjectStorage
 
 
 class VideoService:
@@ -65,7 +66,10 @@ class VideoService:
                 return VideoResponse.model_validate(video)
             if video.expires_at.replace(tzinfo=UTC) < datetime.now(UTC):
                 raise AppError("UPLOAD_EXPIRED", "上传会话已过期，请重新上传", 409)
-            obj = await self.storage.inspect(video.object_key)
+            try:
+                obj = await self.storage.inspect(video.object_key)
+            except ObjectNotFoundError as exc:
+                raise AppError("UPLOAD_NOT_FOUND", "对象尚未上传完成", 409) from exc
             if obj.size != video.size_bytes or obj.content_type != video.content_type:
                 raise AppError("UPLOAD_MISMATCH", "上传对象与声明的大小或类型不一致", 409)
             if not obj.version or obj.version == "null":

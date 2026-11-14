@@ -7,11 +7,11 @@ from dishka.integrations.fastapi import setup_dishka
 from fastapi import FastAPI
 
 from museum.api.routes import health_router, router
-from museum.modules.storage.s3 import ObjectStorage
 from museum.providers import AppProvider, SettingsProvider
 from museum.shared.config.settings import Settings
 from museum.shared.db.db import DatabaseProvider
 from museum.shared.http.handlers import install_error_handlers
+from museum.shared.storage.s3 import ObjectStorage
 
 logger = logging.getLogger(__name__)
 

@@ -3,10 +3,10 @@ from fastapi import APIRouter
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from museum.modules.storage.s3 import ObjectStorage
 from museum.modules.videos.config import UploadConfig
 from museum.modules.videos.routes import router as video_router
 from museum.shared.http.contracts import DTO, ApiEnvelope, AppError, ErrorEnvelope
+from museum.shared.storage.s3 import ObjectStorage
 
 router = APIRouter(
     prefix="/api/v1",

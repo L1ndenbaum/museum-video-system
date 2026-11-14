@@ -46,8 +46,8 @@ python3 scripts/smoke_upload.py /absolute/path/to/sample.mp4
 ```text
 backend/              Python 服务、迁移和 API 契约测试
   src/museum/api/     路由装配、系统信息和健康检查
-  src/museum/shared/  配置组装、HTTP 信封与错误处理、日志、数据库连接
-  src/museum/modules/ 视频上传与对象存储，各自在 config.py 声明配置
+  src/museum/shared/  配置组装、HTTP 信封与错误处理、日志、数据库连接、对象存储
+  src/museum/modules/ 视频上传与入库，各业务模块在 config.py 声明配置
 gateway/              SDK 路由装配、S3 签名 Host 适配
 frontend/             React 应用、生成的 API 类型与静态容器 Caddyfile
 contracts/            导出的 OpenAPI JSON

@@ -2,12 +2,12 @@ from collections.abc import AsyncIterator
 
 from dishka import Provider, Scope, from_context, provide
 
-from museum.modules.storage.config import StorageConfig
-from museum.modules.storage.s3 import ObjectStorage, open_storage
 from museum.modules.videos.config import UploadConfig
 from museum.modules.videos.service import VideoService
 from museum.shared.config.settings import Settings
 from museum.shared.db.config import DatabaseConfig
+from museum.shared.storage.config import StorageConfig
+from museum.shared.storage.s3 import ObjectStorage, open_storage
 
 
 class SettingsProvider(Provider):

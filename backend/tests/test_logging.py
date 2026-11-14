@@ -86,7 +86,7 @@ def test_storage_initialization_module_uses_application_logger():
         from unittest.mock import patch
         os.environ["MUSEUM_LOG_FORMAT"]="json"
         with patch("boto3.client"):
-            runpy.run_module("museum.modules.storage.bootstrap", run_name="__main__")
+            runpy.run_module("museum.shared.storage.bootstrap", run_name="__main__")
     """)
     event = json.loads(output)
     assert event["service"] == "museum-storage-init"

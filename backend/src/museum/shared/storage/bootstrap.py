@@ -5,9 +5,9 @@ import boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError
 
-from museum.modules.storage.config import StorageConfig
 from museum.shared.config.settings import Settings
 from museum.shared.logging.setup import configure_logging
+from museum.shared.storage.config import StorageConfig
 
 if TYPE_CHECKING:
     from mypy_boto3_s3 import S3Client

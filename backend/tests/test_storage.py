@@ -15,10 +15,10 @@ from stellarmesh_objectstorage import (
     ObjectInfo as SDKObjectInfo,
 )
 
-from museum.modules.storage.config import StorageConfig
-from museum.modules.storage.s3 import S3Storage, open_storage
 from museum.modules.videos.config import UploadConfig
-from museum.shared.http.contracts import AppError
+from museum.shared.storage.config import StorageConfig
+from museum.shared.storage.errors import ObjectNotFoundError, StorageUnavailableError
+from museum.shared.storage.s3 import S3Storage, open_storage
 
 
 def test_sdk_presign_uses_public_endpoint_and_browser_safe_headers():
@@ -42,9 +42,8 @@ def test_sdk_presign_uses_public_endpoint_and_browser_safe_headers():
             }
             assert ticket.headers == {"Content-Type": "video/mp4"}
             assert 599 <= (ticket.expires_at - before).total_seconds() <= 605
-        with pytest.raises(AppError) as error:
+        with pytest.raises(StorageUnavailableError):
             await storage.presign("videos/after-close/source", "video/mp4", 42, expires_in=600)
-        assert error.value.code == "STORAGE_UNAVAILABLE"
 
     asyncio.run(run())
 
@@ -62,20 +61,19 @@ def test_sdk_metadata_preserves_confirmed_version():
 
 
 @pytest.mark.parametrize(
-    ("exception", "code", "status"),
+    ("exception", "expected_error"),
     [
-        (NotFoundError(), "UPLOAD_NOT_FOUND", 409),
-        (ForbiddenError(), "STORAGE_UNAVAILABLE", 503),
-        (UnavailableError(), "STORAGE_UNAVAILABLE", 503),
+        (NotFoundError(), ObjectNotFoundError),
+        (ForbiddenError(), StorageUnavailableError),
+        (UnavailableError(), StorageUnavailableError),
     ],
 )
-def test_sdk_errors_keep_business_contract(exception, code, status):
+def test_inspect_distinguishes_missing_object_from_storage_failure(exception, expected_error):
     async def run():
         client = AsyncMock(spec=AsyncClient)
         client.stat.side_effect = exception
-        with pytest.raises(AppError) as error:
+        with pytest.raises(expected_error):
             await S3Storage(client).inspect("videos/id/source")
-        assert (error.value.code, error.value.status) == (code, status)
 
     asyncio.run(run())
 

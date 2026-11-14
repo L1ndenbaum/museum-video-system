@@ -7,8 +7,8 @@ from typing import Protocol
 import aioboto3
 from stellarmesh_objectstorage import AsyncClient, ClientConfig, NotFoundError, StorageError
 
-from museum.modules.storage.config import StorageConfig
-from museum.shared.http.contracts import AppError
+from museum.shared.storage.config import StorageConfig
+from museum.shared.storage.errors import ObjectNotFoundError, StorageUnavailableError
 
 
 @dataclass(frozen=True)
@@ -68,7 +68,7 @@ class S3Storage:
                 key, content_type=content_type, size=size, expires_in=expires_in
             )
         except StorageError as exc:
-            raise AppError("STORAGE_UNAVAILABLE", "对象存储暂不可用", 503) from exc
+            raise StorageUnavailableError from exc
         # Content-Length 仍参与 SDK 签名，但由浏览器根据 File 请求体生成，不能交给 JS 设置。
         headers = {
             name: value
@@ -81,13 +81,13 @@ class S3Storage:
         try:
             obj = await self.client.stat(key)
         except NotFoundError as exc:
-            raise AppError("UPLOAD_NOT_FOUND", "对象尚未上传完成", 409) from exc
+            raise ObjectNotFoundError from exc
         except StorageError as exc:
-            raise AppError("STORAGE_UNAVAILABLE", "对象存储暂不可用", 503) from exc
+            raise StorageUnavailableError from exc
         return ObjectInfo(obj.size, obj.content_type or "", obj.version_id)
 
     async def ready(self) -> None:
         try:
             await self.client.check()
         except StorageError as exc:
-            raise AppError("STORAGE_UNAVAILABLE", "对象存储暂不可用", 503) from exc
+            raise StorageUnavailableError from exc

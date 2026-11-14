@@ -3,11 +3,11 @@ from typing import Literal
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from museum.modules.storage.config import StorageConfig
 from museum.modules.videos.config import UploadConfig
 from museum.shared.config.origin import HttpOrigin
 from museum.shared.db.config import DatabaseConfig
 from museum.shared.logging.config import LoggingConfig
+from museum.shared.storage.config import StorageConfig
 
 
 class Settings(BaseSettings):

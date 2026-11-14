@@ -10,17 +10,17 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from museum.app import create_app
-from museum.modules.storage.s3 import ObjectInfo, ObjectStorage, UploadTicket
 from museum.modules.videos.models import Video
 from museum.providers import AppProvider, SettingsProvider
 from museum.shared.config.settings import Settings
 from museum.shared.db.db import Base, DatabaseProvider, open_engine
-from museum.shared.http.contracts import AppError
+from museum.shared.storage.errors import ObjectNotFoundError, StorageUnavailableError
+from museum.shared.storage.s3 import ObjectInfo, ObjectStorage, UploadTicket
 
 
 class FakeStorage:
     def __init__(self) -> None:
-        self.inspect = AsyncMock(side_effect=AppError("UPLOAD_NOT_FOUND", "对象尚未上传完成", 409))
+        self.inspect = AsyncMock(side_effect=ObjectNotFoundError)
 
     async def presign(
         self, key: str, content_type: str, size: int, *, expires_in: int
@@ -82,7 +82,11 @@ def test_upload_confirm_and_retry(api):
     assert client.post("/api/v1/videos/list", json={}).json()["data"]["total"] == 0
     missing = client.post("/api/v1/uploads/complete", json=body)
     assert missing.status_code == 409
-    assert missing.json()["code"] == "UPLOAD_NOT_FOUND"
+    assert missing.json() == {
+        "code": "UPLOAD_NOT_FOUND",
+        "message": "对象尚未上传完成",
+        "data": None,
+    }
     storage.inspect.side_effect = None
     storage.inspect.return_value = ObjectInfo(42, "video/mp4", "version-one")
     completed = client.post("/api/v1/uploads/complete", json=body)
@@ -136,6 +140,19 @@ def test_confirmation_verifies_object(api, info, code):
     response = client.post("/api/v1/uploads/complete", json={"video_id": video_id})
     assert response.json()["code"] == code
     assert client.post("/api/v1/videos/list", json={}).json()["data"]["total"] == 0
+
+
+def test_confirmation_reports_storage_outage(api):
+    client, storage, _ = api
+    video_id = create_upload(client).json()["data"]["video_id"]
+    storage.inspect.side_effect = StorageUnavailableError
+    response = client.post("/api/v1/uploads/complete", json={"video_id": video_id})
+    assert response.status_code == 503
+    assert response.json() == {
+        "code": "STORAGE_UNAVAILABLE",
+        "message": "对象存储暂不可用",
+        "data": None,
+    }
 
 
 def test_expired_upload_and_unknown_video(api):
