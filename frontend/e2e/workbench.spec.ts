@@ -1,5 +1,17 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import type { components } from "../src/shared/api/schema";
+
+async function mockAccount(page: Page) {
+  await page.route("**/api/v1/auth/me", (route) =>
+    route.fulfill({
+      json: {
+        code: "SUCCESS",
+        message: "操作成功",
+        data: { id: "00000000-0000-0000-0000-000000000001", username: "curator" },
+      },
+    }),
+  );
+}
 
 const pages = [
   ["/", "让每一帧影像"],
@@ -35,6 +47,7 @@ test("正式页面只显示接口数据或明确空态，错误不回退到演�
       json: { code: "SUCCESS", message: "操作成功", data: { items: [], total: 0 } },
     });
   });
+  await mockAccount(page);
   for (const [url, title] of pages) {
     await page.goto(url);
     await expect(page.locator("h1")).toContainText(title);
@@ -243,6 +256,7 @@ test("确认失败后可关闭弹窗，重开只重试确认而不重复上传",
       json: { code: "SUCCESS", message: "操作成功", data: { items: [], total: 0 } },
     });
   });
+  await mockAccount(page);
   await page.route("**/e2e-objects/video", (route) => {
     uploaded++;
     return route.fulfill({ status: 200, body: "" });
@@ -267,6 +281,13 @@ test("真实上传：新媒资页接通预签名 PUT 和确认入库", async ({ 
     !process.env.MUSEUM_E2E_VIDEO,
     "设置 MUSEUM_E2E_VIDEO 为小型 MP4 的绝对路径后执行真实链路验收",
   );
+  const login = await page.request.post("/api/v1/auth/login", {
+    data: {
+      username: process.env.MUSEUM_SMOKE_USERNAME,
+      password: process.env.MUSEUM_SMOKE_PASSWORD,
+    },
+  });
+  expect(login.ok()).toBe(true);
   await page.goto("/workbench/assets");
   await page.getByRole("button", { name: "上传视频", exact: true }).click();
   await page.getByLabel("视频文件", { exact: true }).setInputFiles(process.env.MUSEUM_E2E_VIDEO!);

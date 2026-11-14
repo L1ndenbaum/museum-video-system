@@ -67,6 +67,11 @@ export default function Home() {
             >
               应用市场
             </Link>
+            {mode === "live" && (
+              <Link to="/login" className="text-sm text-primary-700">
+                登录
+              </Link>
+            )}
             <span className="hidden h-4 w-px bg-foreground-950/15 md:block" />
             <Link
               to="/workbench"

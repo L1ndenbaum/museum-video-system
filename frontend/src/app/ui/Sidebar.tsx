@@ -22,7 +22,13 @@ const navGroups = [
   },
 ];
 
-export default function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
+export default function Sidebar({
+  onNavigate,
+  username,
+}: {
+  onNavigate?: () => void;
+  username?: string;
+}) {
   const { videos, points, apps, storage, mode } = useWorkspace();
   const pendingCount = videos.filter((item) => item.status === "pending").length;
   const pointPending = points.filter((item) => item.status !== "verified").length;
@@ -126,14 +132,12 @@ export default function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       <div className="shrink-0 border-t border-background-50/10 px-3 py-3">
         <div className="flex items-center gap-2.5 rounded px-2 py-1.5">
           <span className="flex h-8 w-8 items-center justify-center rounded bg-accent-500/20 font-heading text-xs text-accent-200">
-            {mode === "demo" ? "示" : "本"}
+            {username?.slice(0, 1).toUpperCase() ?? "访"}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-xs text-background-50/85">
-              {mode === "demo" ? "演示用户" : "本地工作空间"}
-            </p>
+            <p className="truncate text-xs text-background-50/85">{username ?? "访客"}</p>
             <p className="truncate text-[11px] text-background-50/40">
-              {mode === "demo" ? "示例机构 · 社会教育部" : "用户身份功能尚未开放"}
+              {mode === "demo" ? "示例机构 · 社会教育部" : "已登录"}
             </p>
           </div>
           <NavLink

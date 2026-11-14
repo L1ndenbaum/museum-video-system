@@ -2,9 +2,11 @@
 
 import argparse
 import json
+import os
+from http.cookiejar import CookieJar
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from urllib.request import Request, urlopen
+from urllib.request import HTTPCookieProcessor, Request, build_opener, urlopen
 
 
 def main() -> None:
@@ -14,6 +16,8 @@ def main() -> None:
     args = parser.parse_args()
     content = args.video.read_bytes()
 
+    api = build_opener(HTTPCookieProcessor(CookieJar()))
+
     def post(path: str, body: dict) -> dict:
         request = Request(
             args.origin + "/api/v1" + path,
@@ -21,12 +25,23 @@ def main() -> None:
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        with urlopen(request, timeout=30) as response:
+        with api.open(request, timeout=30) as response:
             envelope = json.load(response)
         assert set(envelope) == {"code", "message", "data"}
         assert envelope["code"] == "SUCCESS", envelope
         return envelope["data"]
 
+    if not os.getenv("MUSEUM_SMOKE_USERNAME") or not os.getenv("MUSEUM_SMOKE_PASSWORD"):
+        parser.error(
+            "请设置本地验收账号 MUSEUM_SMOKE_USERNAME 和 MUSEUM_SMOKE_PASSWORD"
+        )
+    post(
+        "/auth/login",
+        {
+            "username": os.environ["MUSEUM_SMOKE_USERNAME"],
+            "password": os.environ["MUSEUM_SMOKE_PASSWORD"],
+        },
+    )
     session = post(
         "/uploads/create",
         {

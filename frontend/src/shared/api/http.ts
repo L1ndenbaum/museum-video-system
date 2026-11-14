@@ -1,11 +1,29 @@
 import {
+  AuthRefreshResult,
+  createAuthSession,
   flattenEnvelopeResponse,
   http as sdkHttp,
   type HttpRequestOptions,
 } from "@stellarmesh/sdk";
 
+import { loginLocation, sessionChangeKey } from "@/shared/lib/session";
+
+let epoch = 0;
+window.addEventListener("storage", (event) => {
+  if (event.key === sessionChangeKey) epoch++;
+});
+const auth = createAuthSession({
+  // 本页登录、退出后会完整导航；其他标签页切换账号时立即丢弃旧请求结果。
+  getSessionEpoch: () => epoch,
+  shouldRefresh: (error) =>
+    error.status === 401 && window.location.pathname.startsWith("/workbench"),
+  refreshSession: async () => AuthRefreshResult.EXPIRED,
+  onUnauthorized: () => window.location.replace(loginLocation()),
+});
+
 const client = sdkHttp
   .withBaseURL("/api/v1")
+  .withAuth(auth, { withCredentials: true })
   .withTimeout(15_000)
   .withResponseTransform(flattenEnvelopeResponse({ isSuccess: (code) => code === "SUCCESS" }))
   .withErrorCodeExtractor((body) => {

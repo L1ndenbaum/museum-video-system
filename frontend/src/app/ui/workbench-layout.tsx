@@ -6,7 +6,7 @@ import { useWorkspace } from "@/features/catalog-workspace";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
 
-export function WorkbenchLayout() {
+export function WorkbenchLayout({ username }: { username?: string }) {
   const focus = useDialogFocus();
   const [mobileOpen, setMobileOpen] = useState(false);
   const { mode, toast, dismissToast } = useWorkspace();
@@ -19,7 +19,7 @@ export function WorkbenchLayout() {
         跳转到页面内容
       </a>
       <div className="sticky top-0 hidden h-screen lg:block">
-        <Sidebar />
+        <Sidebar username={username} />
       </div>
       <Dialog.Root open={mobileOpen} onOpenChange={setMobileOpen}>
         <Dialog.Portal>
@@ -36,12 +36,12 @@ export function WorkbenchLayout() {
             >
               <i className="ri-close-line" aria-hidden="true" />
             </Dialog.Close>
-            <Sidebar onNavigate={() => setMobileOpen(false)} />
+            <Sidebar username={username} onNavigate={() => setMobileOpen(false)} />
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
       <div className="min-w-0 flex-1">
-        <Topbar onOpenMenu={() => setMobileOpen(true)} />
+        <Topbar username={username} onOpenMenu={() => setMobileOpen(true)} />
         {mode === "demo" && (
           <div className="sticky top-16 z-30 flex flex-wrap items-center justify-between gap-2 border-b border-accent-300 bg-accent-50 px-4 py-2 text-xs text-accent-900 md:px-6">
             <span>

@@ -14,7 +14,9 @@
 | 知识体系 | `/workbench/knowledge` | 知识域、知识点和数据集区域的空态 |
 | 知识图谱 | `/workbench/graph` | 图谱区域空态 |
 | 应用市场 | `/workbench/market` | 应用分类展示与未开放说明 |
-| 开发者中心 | `/workbench/developer` | 现有四个 POST 接口与真实响应约定；密钥授权为空态 |
+| 开发者中心 | `/workbench/developer` | 账号、视频和系统 POST 接口与真实响应约定；密钥授权为空态 |
+
+正式工作台需要登录。登录入口为 `/login`，注册入口为 `/register`，成功登录后返回原工作台深链。
 
 相同路由加 `/demo` 前缀进入演示环境，例如 `/demo/workbench/review`。演示采用单独的 Router basename 和按需加载的数据 Provider；入口切换使用完整页面导航，清空内存状态和查询缓存。
 
@@ -83,8 +85,11 @@ pnpm --filter @museum/frontend test:e2e
 
 ```sh
 MUSEUM_PUBLIC_ORIGIN=http://localhost:5173 docker compose --env-file .env.local run --rm storage-init
+# 已设置 MUSEUM_SMOKE_USERNAME 和 MUSEUM_SMOKE_PASSWORD
 MUSEUM_E2E_VIDEO=/absolute/path/to/sample.mp4 pnpm --filter @museum/frontend test:e2e
 docker compose --env-file .env.local run --rm storage-init
 ```
 
 测试结果位于根目录 `.local/playwright-results/`，不进入 Git。API 修改后运行 `make api`，生成文件位于 `frontend/src/shared/api/schema.d.ts`。
+
+在独立 Compose 测试环境中验证注册、登录、退出和三会话上限，可执行 `MUSEUM_AUTH_E2E_ORIGIN=http://localhost:18080 pnpm --filter @museum/frontend test:e2e account.spec.ts`。用例创建独立账号，由该测试环境一并回收。

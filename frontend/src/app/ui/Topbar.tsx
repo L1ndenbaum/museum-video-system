@@ -1,7 +1,9 @@
-import { Bell, ChevronDown, ChevronRight, Menu, Search } from "lucide-react";
+import { Bell, ChevronRight, Menu, Search } from "lucide-react";
 import { useWorkspace } from "@/features/catalog-workspace";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+
+import { Logout } from "@/features/account-session";
 
 const moduleNames: Record<string, string> = {
   "/workbench": "概览",
@@ -24,7 +26,13 @@ const demoNotices = [
   { id: "n3", title: "本月 AI 转写额度已使用 62%", time: "今天 08:00", icon: "ri-pie-chart-line" },
 ];
 
-export default function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
+export default function Topbar({
+  onOpenMenu,
+  username,
+}: {
+  onOpenMenu: () => void;
+  username?: string;
+}) {
   const { mode } = useWorkspace();
   const location = useLocation();
   const navigate = useNavigate();
@@ -144,13 +152,13 @@ export default function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
 
         <div className="hidden items-center gap-2 rounded border border-foreground-950/12 py-1 pl-1 pr-2.5 sm:flex">
           <span className="flex h-7 w-7 items-center justify-center rounded bg-foreground-950 font-heading text-[11px] text-background-50">
-            {mode === "demo" ? "示" : "本"}
+            {username?.slice(0, 1).toUpperCase() ?? "访"}
           </span>
           <span className="whitespace-nowrap text-xs text-foreground-700">
-            {mode === "demo" ? "演示用户" : "本地工作空间"}
+            {username ?? "访客"}
           </span>
-          <ChevronDown aria-hidden="true" className="size-3.5 text-foreground-400" />
         </div>
+        {username && <Logout />}
       </div>
     </header>
   );

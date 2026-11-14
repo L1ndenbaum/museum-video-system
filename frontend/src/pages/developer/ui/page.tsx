@@ -9,7 +9,7 @@ function LivePage() {
       <PageHeader
         eyebrow="Developer Center"
         title="开发者中心"
-        description="通过明确的 API 契约连接视频资料与业务应用。当前提供视频上传与资料列表接口。"
+        description="通过明确的 API 契约连接视频资料与业务应用。当前提供账号、视频上传与资料列表接口。"
       />
       <div className="grid gap-4 xl:grid-cols-2">
         <Panel title="API 密钥与应用授权">
@@ -32,6 +32,10 @@ function LivePage() {
       <Panel title="当前接口" subtitle="已接入单体后端的业务能力">
         <ul className="divide-y divide-foreground-950/10">
           {[
+            { path: "/api/v1/auth/register", description: "注册账号" },
+            { path: "/api/v1/auth/login", description: "验证密码并建立会话" },
+            { path: "/api/v1/auth/me", description: "读取当前账号" },
+            { path: "/api/v1/auth/logout", description: "退出当前会话" },
             { path: "/api/v1/system/info", description: "读取服务能力与上传上限" },
             { path: "/api/v1/uploads/create", description: "创建预签名上传会话" },
             { path: "/api/v1/uploads/complete", description: "校验对象并确认入库" },
