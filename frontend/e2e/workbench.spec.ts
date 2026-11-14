@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import type { components } from "../src/shared/api/schema";
+import type { ApiEnvelope_VideoResponse_ } from "../src/shared/api/generated";
 
 async function mockAccount(page: Page) {
   await page.route("**/api/v1/auth/me", (route) =>
@@ -297,7 +297,7 @@ test("真实上传：新媒资页接通预签名 PUT 和确认入库", async ({ 
   );
   await page.getByRole("button", { name: "上传并入库", exact: true }).click();
   const response = await completed;
-  const envelope = (await response.json()) as components["schemas"]["ApiEnvelope_VideoResponse_"];
+  const envelope = (await response.json()) as ApiEnvelope_VideoResponse_;
   expect(envelope.code).toBe("SUCCESS");
   await expect(page.getByText("视频已成功入库", { exact: true })).toBeVisible();
   await page.getByRole("dialog").getByRole("button", { name: "关闭", exact: true }).click();

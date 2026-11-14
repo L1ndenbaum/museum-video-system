@@ -387,6 +387,24 @@ export interface components {
   headers: never;
   pathItems: never;
 }
+export type AccountCredentials = components["schemas"]["AccountCredentials"];
+export type AccountInfo = components["schemas"]["AccountInfo"];
+export type ApiEnvelope_AccountInfo_ = components["schemas"]["ApiEnvelope_AccountInfo_"];
+export type ApiEnvelope_CreateUploadResponse_ =
+  components["schemas"]["ApiEnvelope_CreateUploadResponse_"];
+export type ApiEnvelope_ListVideosResponse_ =
+  components["schemas"]["ApiEnvelope_ListVideosResponse_"];
+export type ApiEnvelope_NoneType_ = components["schemas"]["ApiEnvelope_NoneType_"];
+export type ApiEnvelope_SystemInfo_ = components["schemas"]["ApiEnvelope_SystemInfo_"];
+export type ApiEnvelope_VideoResponse_ = components["schemas"]["ApiEnvelope_VideoResponse_"];
+export type CompleteUploadRequest = components["schemas"]["CompleteUploadRequest"];
+export type CreateUploadRequest = components["schemas"]["CreateUploadRequest"];
+export type CreateUploadResponse = components["schemas"]["CreateUploadResponse"];
+export type ErrorEnvelope = components["schemas"]["ErrorEnvelope"];
+export type ListVideosRequest = components["schemas"]["ListVideosRequest"];
+export type ListVideosResponse = components["schemas"]["ListVideosResponse"];
+export type SystemInfo = components["schemas"]["SystemInfo"];
+export type VideoResponse = components["schemas"]["VideoResponse"];
 export type $defs = Record<string, never>;
 export interface operations {
   login: {

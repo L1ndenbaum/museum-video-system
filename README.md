@@ -73,7 +73,7 @@ make gateway-check
 make frontend-check
 ```
 
-调整 API 后提交 `contracts/openapi.json` 与 `frontend/src/shared/api/schema.d.ts`。可在 CI 使用 `make api && git diff --exit-code -- contracts frontend/src/shared/api/schema.d.ts` 防止契约漂移。
+调整 API 后提交 `contracts/openapi.json` 与 `frontend/src/shared/api/generated.ts`。可在 CI 使用 `make api && git diff --exit-code -- contracts frontend/src/shared/api/generated.ts` 防止契约漂移。
 
 前端按 FSD 页面优先方式组织，UI 放在所属模块的 `ui/`；`pnpm check` 同时检查分层、切片隔离和公共入口。正式页面接真实上传/列表，其余能力显示空态；完整原型交互位于独立的 `/demo/` 入口。目录与浏览器测试说明见 [前端架构](docs/frontend.md)。
 
@@ -112,7 +112,8 @@ OpenAPI、健康检查使用 GET；对象传输保留原生 S3 的 PUT / GET / H
 预签名有效期通过 `MUSEUM_UPLOAD_EXPIRY_SECONDS` 配置，范围为 60～3600 秒，与对象存储 SDK 的发布版契约一致。
 
 ```ts
-// entities/video/api/requests.ts：DTO 来自生成的 components["schemas"]
+// entities/video/api/requests.ts
+import type { ListVideosRequest, ListVideosResponse } from "@/shared/api/generated";
 export const requestVideos = http.post<ListVideosRequest, ListVideosResponse>("/videos/list");
 
 // 使用方

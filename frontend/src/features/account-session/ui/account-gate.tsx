@@ -1,3 +1,4 @@
+import type { AccountInfo } from "@/shared/api/generated";
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Navigate } from "react-router-dom";
@@ -7,11 +8,7 @@ import { loginLocation } from "@/shared/lib/session";
 import { errorMessage } from "@/shared/lib/file";
 import { ghostButton } from "@/shared/ui/primitives";
 
-export function AccountGate({
-  children,
-}: {
-  children: (account: accountApi.Account) => ReactNode;
-}) {
+export function AccountGate({ children }: { children: (account: AccountInfo) => ReactNode }) {
   const account = useQuery({
     queryKey: ["account", "current"],
     queryFn: () => accountApi.requestCurrent({ body: {} }),

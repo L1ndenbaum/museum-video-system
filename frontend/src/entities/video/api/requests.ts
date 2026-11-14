@@ -1,18 +1,19 @@
-import type { components } from "@/shared/api/schema";
+import type {
+  CompleteUploadRequest,
+  CreateUploadRequest,
+  CreateUploadResponse,
+  ListVideosRequest,
+  ListVideosResponse,
+  SystemInfo,
+  VideoResponse,
+} from "@/shared/api/generated";
 import { http } from "@/shared/api/http";
 
-type Schemas = components["schemas"];
-export type UploadedVideo = Schemas["VideoResponse"];
-export const requestSystemInfo = http.post<Record<string, never>, Schemas["SystemInfo"]>(
-  "/system/info",
+export const requestSystemInfo = http.post<Record<string, never>, SystemInfo>("/system/info");
+export const requestCreateUpload = http.post<CreateUploadRequest, CreateUploadResponse>(
+  "/uploads/create",
 );
-export const requestCreateUpload = http.post<
-  Schemas["CreateUploadRequest"],
-  Schemas["CreateUploadResponse"]
->("/uploads/create");
-export const requestCompleteUpload = http.post<Schemas["CompleteUploadRequest"], UploadedVideo>(
+export const requestCompleteUpload = http.post<CompleteUploadRequest, VideoResponse>(
   "/uploads/complete",
 );
-export const requestVideos = http.post<Schemas["ListVideosRequest"], Schemas["ListVideosResponse"]>(
-  "/videos/list",
-);
+export const requestVideos = http.post<ListVideosRequest, ListVideosResponse>("/videos/list");

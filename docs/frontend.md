@@ -58,7 +58,7 @@ src/
     └── lib/                    # 时间、文件大小、错误消息与样式合并
 ```
 
-后端上传 DTO 由 OpenAPI 生成，类型为 `UploadedVideo`。原型的编目视图类型不代表已有后端契约；后续接入服务时需要显式映射，不能用虚构时长、标签或用户信息填充实际视频。
+后端上传 DTO 由 OpenAPI 生成，上传结果使用 `VideoResponse`。原型的编目视图类型不代表已有后端契约；后续接入服务时需要显式映射，不能用虚构时长、标签或用户信息填充实际视频。
 
 `pnpm check` 包含 FSD 导入边界检查，约束 `app → pages → features → entities → shared` 单向依赖、同层切片隔离和公共入口访问。命名公共入口（如 `demo.ts`）允许按需加载，`model/`、`ui/` 等私有路径不对外暴露。
 
@@ -90,6 +90,6 @@ MUSEUM_E2E_VIDEO=/absolute/path/to/sample.mp4 pnpm --filter @museum/frontend tes
 docker compose --env-file .env.local run --rm storage-init
 ```
 
-测试结果位于根目录 `.local/playwright-results/`，不进入 Git。API 修改后运行 `make api`，生成文件位于 `frontend/src/shared/api/schema.d.ts`。
+测试结果位于根目录 `.local/playwright-results/`，不进入 Git。API 修改后运行 `make api`，生成文件位于 `frontend/src/shared/api/generated.ts`。
 
 在独立 Compose 测试环境中验证注册、登录、退出和三会话上限，可执行 `MUSEUM_AUTH_E2E_ORIGIN=http://localhost:18080 pnpm --filter @museum/frontend test:e2e account.spec.ts`。用例创建独立账号，由该测试环境一并回收。

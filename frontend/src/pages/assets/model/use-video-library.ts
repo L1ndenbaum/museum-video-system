@@ -3,9 +3,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { objectHttp } from "@/shared/api/http";
 import * as videoApi from "@/entities/video";
 import { sizeLabel } from "@/shared/lib/file";
-import type { components } from "@/shared/api/schema";
+import type { CreateUploadRequest } from "@/shared/api/generated";
 
-type VideoContentType = components["schemas"]["CreateUploadRequest"]["content_type"];
+type VideoContentType = CreateUploadRequest["content_type"];
 const videoTypes: Record<string, VideoContentType> = {
   mp4: "video/mp4",
   mov: "video/quicktime",

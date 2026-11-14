@@ -9,7 +9,7 @@
     "preview": "vite preview --host 0.0.0.0",
     "check": "pnpm check:architecture && oxlint --deny-warnings && oxfmt --check . && tsc -b",
     "format": "oxfmt .",
-    "api:generate": "openapi-typescript ../contracts/openapi.json -o src/shared/api/schema.d.ts && oxfmt src/shared/api/schema.d.ts",
+    "api:generate": "openapi-typescript ../contracts/openapi.json --root-types --root-types-no-schema-prefix --root-types-keep-casing --default-non-nullable -o src/shared/api/generated.ts && oxfmt src/shared/api/generated.ts",
     "check:architecture": "node scripts/check-architecture.mjs",
     "test:e2e": "playwright test"
   },
