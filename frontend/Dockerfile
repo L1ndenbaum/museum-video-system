@@ -8,6 +8,6 @@ COPY frontend/ ./frontend/
 RUN pnpm build
 
 FROM caddy:2-alpine
-COPY deploy/caddy/frontend.Caddyfile /etc/caddy/Caddyfile
+COPY frontend/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /app/frontend/dist /srv
 EXPOSE 8080

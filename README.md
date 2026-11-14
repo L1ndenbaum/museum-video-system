@@ -29,7 +29,7 @@ docker compose --env-file .env.local -f compose.yaml -f compose.local.yaml up -d
 - 网关就绪检查：<http://localhost:18000/health/ready>
 
 首次启动会创建 PostgreSQL 表和私有存储桶，配置版本控制与准确的 CORS origin。
-构建机需要代理时，填写 `BUILD_HTTP_PROXY` / `BUILD_HTTPS_PROXY`；Linux 上仅监听回环的代理需配合 `BUILD_NETWORK=host`。这些值只作用于镜像构建，不进入应用运行环境。
+如需宿主机代理，在环境文件中将 `BUILD_HTTP_PROXY`、`BUILD_HTTPS_PROXY` 填为 `http://host.docker.internal:9090`。Compose 在构建阶段将该名称映射到宿主网关，代理需要监听 Docker 网桥可达的地址并允许相应流量。Linux 上仅监听回环时，可继续用 `BUILD_NETWORK=host` 配合 `http://127.0.0.1:9090`。
 视频上传走 `浏览器 → Caddy → Go 网关 → RustFS`，视频字节不经过 Python 服务。
 前端显示的「已入库」只表示文件已验证并登记，**不表示完成分析或可被语义检索**。
 
@@ -49,9 +49,9 @@ backend/              Python 服务、迁移和 API 契约测试
   src/museum/shared/  配置组装、HTTP 信封与错误处理、日志、数据库连接
   src/museum/modules/ 视频上传与对象存储，各自在 config.py 声明配置
 gateway/              SDK 路由装配、S3 签名 Host 适配
-frontend/             React 应用与生成的 API 类型
+frontend/             React 应用、生成的 API 类型与静态容器 Caddyfile
 contracts/            导出的 OpenAPI JSON
-deploy/caddy/         静态容器、本地入口、系统 Caddy 示例
+deploy/caddy/         本地入口、生产系统 Caddy 示例
 docs/                 旧代码评估与架构边界
 data/                 旧原型数据，仅本地保留，忽略 Git 和 Docker 构建
 .local/               旧源代码归档、临时验收资料，不进入 Git
