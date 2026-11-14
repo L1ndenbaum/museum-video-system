@@ -13,7 +13,10 @@ export default function LiveAssets() {
     setFile,
     progress,
     setProgress,
-    pendingConfirmation,
+    checkpoint,
+    phase,
+    pause,
+    discard,
     page,
     setPage,
     info,
@@ -26,9 +29,10 @@ export default function LiveAssets() {
   const items = (videos.data?.items ?? []).filter((video) =>
     video.filename.toLowerCase().includes(query.trim().toLowerCase()),
   );
-  const busy = upload.isPending || !!pendingConfirmation;
+  const busy = upload.isPending || discard.isPending;
+  const pendingConfirmation = checkpoint?.canConfirm;
   const closeUpload = () => {
-    if (!upload.isPending) setUploadOpen(false);
+    if (!busy) setUploadOpen(false);
   };
   return (
     <div className="space-y-5">
@@ -217,21 +221,43 @@ export default function LiveAssets() {
         open={uploadOpen}
         onClose={closeUpload}
         title="上传视频"
-        description="文件上传后会校验大小与类型，成功确认后进入资料库。"
+        description="视频分片上传。刷新后可选择原文件继续，合并校验成功后入库。"
         footer={
           <>
-            <Button variant="outline" disabled={upload.isPending} onClick={closeUpload}>
+            {upload.isPending && (
+              <Button variant="outline" onClick={pause}>
+                暂停
+              </Button>
+            )}
+            {checkpoint && !busy && (
+              <Button variant="outline" onClick={() => discard.mutate()}>
+                放弃上传
+              </Button>
+            )}
+            <Button variant="outline" disabled={busy} onClick={closeUpload}>
               关闭
             </Button>
             <Button
-              disabled={(!file && !pendingConfirmation) || upload.isPending || !info.data}
+              disabled={(!file && !pendingConfirmation) || busy || !info.data}
               onClick={() => upload.mutate()}
             >
-              {upload.isPending ? "正在处理…" : pendingConfirmation ? "重试入库确认" : "上传并入库"}
+              {upload.isPending
+                ? "正在处理…"
+                : pendingConfirmation
+                  ? "重试入库确认"
+                  : checkpoint
+                    ? "继续上传"
+                    : "上传并入库"}
             </Button>
           </>
         }
       >
+        {checkpoint && (
+          <p className="mb-3 text-sm" aria-live="polite">
+            未完成的上传：{checkpoint.request.filename}。
+            {pendingConfirmation ? "分片已传完，可直接确认。" : "可在暂停或刷新后重选原文件继续。"}
+          </p>
+        )}
         <label htmlFor="video-file" className="mb-2 block text-sm">
           视频文件
         </label>
@@ -241,7 +267,7 @@ export default function LiveAssets() {
           type="file"
           accept=".mp4,.mov,.mkv,.webm,.avi"
           className={`${inputClass} file:mr-3 file:border-0 file:bg-background-200 file:px-3 file:py-1 file:text-foreground-800`}
-          disabled={busy}
+          disabled={busy || pendingConfirmation}
           onChange={(event) => {
             setFile(event.target.files?.[0] ?? null);
             setProgress(0);
@@ -276,10 +302,11 @@ export default function LiveAssets() {
               aria-label="上传进度"
             />
             <p className="mt-2 text-xs">
-              {pendingConfirmation ? "正在确认入库…" : `上传中 ${progress}%`}
+              {phase === "正在上传分片" ? `分片上传中 ${progress}%` : phase}
             </p>
           </div>
         )}
+        {discard.isError && <p role="alert">{errorMessage(discard.error)}</p>}
         {upload.isError && (
           <p role="alert" className="mt-4 text-sm text-primary-700">
             {errorMessage(upload.error)}

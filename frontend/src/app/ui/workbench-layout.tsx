@@ -57,7 +57,7 @@ export function WorkbenchLayout({ username }: { username?: string }) {
           tabIndex={-1}
           className="min-h-[calc(100vh-120px)] px-4 py-5 outline-none md:px-6 md:py-6"
         >
-          <Outlet />
+          <Outlet context={username} />
         </main>
         <footer className="flex flex-wrap justify-between gap-2 border-t border-foreground-950/12 px-4 py-3 text-xs text-foreground-500 md:px-6">
           <span>藏知 · 典藏知识中台</span>

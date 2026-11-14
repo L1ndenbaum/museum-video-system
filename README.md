@@ -8,7 +8,7 @@
 - Python **3.12**、FastAPI、Dishka；SQLAlchemy 异步 ORM、asyncpg、PostgreSQL，Alembic 管理迁移。
 - Go 业务网关使用公开发布的 `stellarmesh-sdk/sdk/go/gateway v0.5.1`。
 - React **19**、Vite、Tailwind CSS **4**、shadcn/ui、TanStack Query；HTTP 使用 `@stellarmesh/sdk@0.3.1`。
-- RustFS **1.0.5** 私有存储桶、预签名 PUT、版本固定、大小/类型校验及幂等确认。
+- RustFS **1.0.5** 私有存储桶、预签名分片直传、断点续传、合并校验与版本固定。
 - 对象操作使用 PyPI `stellarmesh-objectstorage==0.1.0`，日志使用 `stellarmesh-logging==0.5.1`。
 - OpenAPI 导出 + `openapi-typescript` DTO 生成；Ruff / mypy / Oxlint / Oxfmt。
 
@@ -105,12 +105,14 @@ Compose 按根环境文件的 `MUSEUM_ENVIRONMENT` 读取 `gateway/.env.local.ex
 | `POST /api/v1/auth/me` | 读取网关认证的当前账号 |
 | `POST /api/v1/auth/logout` | 撤销当前会话并清除 Cookie |
 | `POST /api/v1/system/info` | 读取系统能力和上传上限 |
-| `POST /api/v1/uploads/create` | 登记上传会话，返回预签名 PUT |
-| `POST /api/v1/uploads/complete` | 校验对象并确认入库，可安全重试 |
+| `POST /api/v1/uploads/multipart/start` | 按账号与幂等键创建或恢复任务，返回存储端已收到的分片编号 |
+| `POST /api/v1/uploads/multipart/part` | 签发指定分片的 PUT URL |
+| `POST /api/v1/uploads/multipart/complete` | 校验清单、合并、校验成品并幂等确认入库 |
+| `POST /api/v1/uploads/multipart/abort` | 放弃本账号未完成的任务并释放分片 |
 | `POST /api/v1/videos/list` | 分页列出已入库视频 |
 
 OpenAPI、健康检查使用 GET；对象传输保留原生 S3 的 PUT / GET / HEAD / OPTIONS 和响应格式。
-当前采用单次 PUT，默认上限 2 GiB；大文件分片、断点续传将在业务需要时增加。
+正式媒资页按 8 MiB 分片，最多同时上传 3 片，单文件默认上限 2 GiB。暂停或网络中断后可继续；刷新或重新打开页面后，在同一浏览器、同一账号下重选原文件，可在 7 天内跳过已收到的分片。如果只剩合并确认，点击重试即可。旧版单次 PUT 接口继续支持升级前的调用方。
 预签名有效期通过 `MUSEUM_UPLOAD_EXPIRY_SECONDS` 配置，范围为 60～3600 秒，与对象存储 SDK 的发布版契约一致。
 
 ```ts

@@ -9,7 +9,7 @@
 | --- | --- | --- |
 | 首页 | `/` | 品牌与模块导航，入口明确区分正式工作台和交互演示 |
 | 概览 | `/workbench` | 真实视频总数、最近入库、各阶段开放状态 |
-| 媒资库 | `/workbench/assets` | 真实上传、进度、确认重试、分页列表、当前页文件名筛选 |
+| 媒资库 | `/workbench/assets` | 分片上传、暂停、失败重试、跨刷新续传、分页列表、当前页文件名筛选 |
 | AI 编目 | `/workbench/review` | 三阶段界面与未开放说明 |
 | 知识体系 | `/workbench/knowledge` | 知识域、知识点和数据集区域的空态 |
 | 知识图谱 | `/workbench/graph` | 图谱区域空态 |
@@ -93,3 +93,5 @@ docker compose --env-file .env.local run --rm storage-init
 测试结果位于根目录 `.local/playwright-results/`，不进入 Git。API 修改后运行 `make api`，生成文件位于 `frontend/src/shared/api/generated.ts`。
 
 在独立 Compose 测试环境中验证注册、登录、退出和三会话上限，可执行 `MUSEUM_AUTH_E2E_ORIGIN=http://localhost:18080 pnpm --filter @museum/frontend test:e2e account.spec.ts`。用例创建独立账号，由该测试环境一并回收。
+
+分片中断与刷新恢复的真实浏览器用例使用独立项目验证，入口由 `MUSEUM_MULTIPART_E2E_ORIGIN` 指定。运行 `pnpm --filter @museum/frontend test:e2e multipart.spec.ts` 会创建临时账号与一条两片视频记录。测试在第二片注入可重试故障，核对首次已成功的分片在刷新后没有重复发送。

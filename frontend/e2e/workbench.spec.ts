@@ -200,67 +200,51 @@ test("演示知识点与片段关联可跨页面查看，应用启停仅在会�
 });
 
 test("确认失败后可关闭弹窗，重开只重试确认而不重复上传", async ({ page }) => {
-  let created = 0,
-    uploaded = 0,
-    completed = 0;
-  await page.route("**/api/v1/**", (route) => {
-    const url = route.request().url();
-    if (url.endsWith("/system/info"))
-      return route.fulfill({
-        json: {
-          code: "SUCCESS",
-          message: "操作成功",
-          data: { name: "测试", version: "0.1.0", upload_max_bytes: 1024, analysis_enabled: false },
-        },
-      });
-    if (url.endsWith("/uploads/create")) {
-      created++;
-      return route.fulfill({
-        json: {
-          code: "SUCCESS",
-          message: "操作成功",
-          data: {
-            video_id: "00000000-0000-0000-0000-000000000001",
-            upload_url: "http://localhost:5173/e2e-objects/video",
-            headers: { "Content-Type": "video/mp4" },
-            method: "PUT",
-            expires_at: "2099-01-01T00:00:00Z",
-          },
-        },
-      });
-    }
-    if (url.endsWith("/uploads/complete")) {
-      completed++;
-      return completed === 1
-        ? route.fulfill({
-            status: 503,
-            json: { code: "STORAGE_UNAVAILABLE", message: "确认暂不可用", data: null },
-          })
-        : route.fulfill({
-            json: {
-              code: "SUCCESS",
-              message: "操作成功",
-              data: {
-                id: "00000000-0000-0000-0000-000000000001",
-                filename: "retry.mp4",
-                content_type: "video/mp4",
-                size_bytes: 7,
-                status: "uploaded",
-                created_at: "2026-11-12T00:00:00Z",
-                uploaded_at: "2026-11-12T00:00:00Z",
-              },
-            },
-          });
-    }
-    return route.fulfill({
-      json: { code: "SUCCESS", message: "操作成功", data: { items: [], total: 0 } },
-    });
-  });
+  const snapshot = {
+    video_id: "00000000-0000-0000-0000-000000000001",
+    status: "uploading",
+    part_size: 8388608,
+    part_count: 1,
+    expires_at: "2099-01-01T00:00:00Z",
+  };
+  const ok = (data: unknown) => ({ code: "SUCCESS", message: "操作成功", data });
+  let uploaded = 0;
   await mockAccount(page);
-  await page.route("**/e2e-objects/video", (route) => {
+  await page.route("**/system/info", (r) => r.fulfill({ json: ok({ upload_max_bytes: 1024 }) }));
+  await page.route("**/videos/list", (r) => r.fulfill({ json: ok({ items: [], total: 0 }) }));
+  await page.route("**/multipart/start", (r) =>
+    r.fulfill({ json: ok({ ...snapshot, uploaded_parts: [1] }) }),
+  );
+  await page.route(
+    "**/multipart/start",
+    (r) => r.fulfill({ json: ok({ ...snapshot, uploaded_parts: [] }) }),
+    { times: 1 },
+  );
+  await page.route("**/multipart/part", (r) =>
+    r.fulfill({
+      json: ok({
+        url: "http://localhost:5173/e2e-objects/video",
+        headers: {},
+        expires_at: snapshot.expires_at,
+      }),
+    }),
+  );
+  await page.route("**/e2e-objects/video", (r) => {
     uploaded++;
-    return route.fulfill({ status: 200, body: "" });
+    return r.fulfill({ status: 200, body: "" });
   });
+  await page.route("**/multipart/complete", (r) =>
+    r.fulfill({ json: ok({ id: snapshot.video_id, status: "uploaded" }) }),
+  );
+  await page.route(
+    "**/multipart/complete",
+    (r) =>
+      r.fulfill({
+        status: 503,
+        json: { code: "STORAGE_UNAVAILABLE", message: "确认暂不可用", data: null },
+      }),
+    { times: 1 },
+  );
   await page.goto("/workbench/assets");
   await page.getByRole("button", { name: "上传视频", exact: true }).click();
   await page
@@ -273,7 +257,7 @@ test("确认失败后可关闭弹窗，重开只重试确认而不重复上传",
   await page.getByRole("button", { name: "上传视频", exact: true }).click();
   await page.getByRole("button", { name: "重试入库确认", exact: true }).click();
   await expect(page.getByText("视频已成功入库", { exact: true })).toBeVisible();
-  expect([created, uploaded, completed]).toEqual([1, 1, 2]);
+  expect(uploaded).toBe(1);
 });
 
 test("真实上传：新媒资页接通预签名 PUT 和确认入库", async ({ page }) => {
@@ -293,7 +277,8 @@ test("真实上传：新媒资页接通预签名 PUT 和确认入库", async ({ 
   await page.getByLabel("视频文件", { exact: true }).setInputFiles(process.env.MUSEUM_E2E_VIDEO!);
   const completed = page.waitForResponse(
     (response) =>
-      response.url().endsWith("/api/v1/uploads/complete") && response.request().method() === "POST",
+      response.url().endsWith("/api/v1/uploads/multipart/complete") &&
+      response.request().method() === "POST",
   );
   await page.getByRole("button", { name: "上传并入库", exact: true }).click();
   const response = await completed;
