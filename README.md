@@ -29,7 +29,7 @@ docker compose --env-file .env.local -f compose.yaml -f compose.local.yaml up -d
 - 网关就绪检查：<http://localhost:18000/health/ready>
 
 首次启动会创建 PostgreSQL 表和私有存储桶，配置版本控制与准确的 CORS origin。
-如需宿主机代理，在环境文件中将 `BUILD_HTTP_PROXY`、`BUILD_HTTPS_PROXY` 填为 `http://host.docker.internal:9090`。Compose 在构建阶段将该名称映射到宿主网关，代理需要监听 Docker 网桥可达的地址并允许相应流量。Linux 上仅监听回环时，可继续用 `BUILD_NETWORK=host` 配合 `http://127.0.0.1:9090`。
+无需构建代理时，`BUILD_HTTP_PROXY` 和 `BUILD_HTTPS_PROXY` 可留空或省略。使用宿主代理时，两项均可填 `http://host.docker.internal:9090`。构建使用 Docker 默认网络，代理需监听 Docker 网桥可达的地址。
 视频上传走 `浏览器 → Caddy → Go 网关 → RustFS`，视频字节不经过 Python 服务。
 前端显示的「已入库」只表示文件已验证并登记，**不表示完成分析或可被语义检索**。
 

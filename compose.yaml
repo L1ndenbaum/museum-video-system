@@ -2,7 +2,6 @@ name: ${COMPOSE_PROJECT_NAME:?请通过 --env-file 指定环境文件}
 
 x-build: &build
   context: .
-  network: ${BUILD_NETWORK:-default}
   extra_hosts:
     - "host.docker.internal=host-gateway"
   args:
