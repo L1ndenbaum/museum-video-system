@@ -4,7 +4,7 @@ from uuid import UUID
 from sqlalchemy import BigInteger, DateTime, String
 from sqlalchemy.orm import Mapped, mapped_column
 
-from museum.db import Base
+from museum.shared.db.db import Base
 
 
 class Video(Base):

@@ -4,7 +4,7 @@ from uuid import UUID
 
 from pydantic import ConfigDict, Field
 
-from museum.api.contracts import DTO
+from museum.shared.http.contracts import DTO
 
 VideoContentType = Literal[
     "video/mp4", "video/quicktime", "video/x-matroska", "video/webm", "video/x-msvideo"

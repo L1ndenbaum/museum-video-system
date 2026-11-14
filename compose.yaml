@@ -15,7 +15,7 @@ x-backend: &backend
     MUSEUM_ENVIRONMENT: ${MUSEUM_ENVIRONMENT:?}
     MUSEUM_LOG_FORMAT: ${MUSEUM_LOG_FORMAT:-auto}
     MUSEUM_LOG_LEVEL: ${MUSEUM_LOG_LEVEL:-INFO}
-    MUSEUM_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:?}:${POSTGRES_PASSWORD:?}@postgres:5432/${POSTGRES_DB:?}
+    MUSEUM_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:?}:${POSTGRES_PASSWORD:?}@postgres:5432/${POSTGRES_DB:?}
     MUSEUM_STORAGE_ENDPOINT: http://rustfs:9000
     MUSEUM_STORAGE_PUBLIC_ENDPOINT: ${MUSEUM_STORAGE_PUBLIC_ENDPOINT:?}
     MUSEUM_STORAGE_ACCESS_KEY: ${MUSEUM_STORAGE_ACCESS_KEY:?}
@@ -69,7 +69,7 @@ services:
 
   storage-init:
     <<: *backend
-    command: [python, -m, museum.storage.bootstrap]
+    command: [python, -m, museum.modules.storage.bootstrap]
     depends_on:
       rustfs:
         condition: service_healthy

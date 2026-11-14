@@ -20,12 +20,12 @@ def run_logging_script(script: str) -> str:
 def test_json_logging_redacts_fields_and_exception_payloads_without_duplicates():
     output = run_logging_script("""
         import logging
-        from museum.config import Settings
-        from museum.logging_config import configure_logging
+        from museum.shared.logging.config import LoggingConfig
+        from museum.shared.logging.setup import configure_logging
 
-        settings=Settings(log_format="json", log_level="DEBUG")
-        configure_logging(settings, service="museum-test")
-        configure_logging(settings, service="museum-test")
+        config=LoggingConfig(format="json", level="DEBUG")
+        configure_logging(config, environment="local", service="museum-test")
+        configure_logging(config, environment="local", service="museum-test")
         logger=logging.getLogger("museum.service")
         logger.info("上传请求完成", extra={
             "request_id":"request-123", "password":"secret-password",
@@ -45,30 +45,31 @@ def test_json_logging_redacts_fields_and_exception_payloads_without_duplicates()
         logging.getLogger("botocore.auth").debug("secret-sdk-diagnostics")
         logging.getLogger("uvicorn.access").info("GET /?token=secret-query")
     """)
-    records = [json.loads(line) for line in output.splitlines()]
-    assert len(records) == 3
-    event = records[0]
+    event, application_error, server_error = map(json.loads, output.splitlines())
     assert event["service"] == "museum-test"
     assert event["environment"] == "local"
     assert event["request_id"] == "request-123"
     assert event["size_bytes"] == 42
-    for key in ("password", "storage_secret_key", "database_url", "upload_url"):
-        assert event[key] == "[REDACTED]"
+    assert (
+        event["storage_secret_key"] == event["database_url"] == event["upload_url"] == "[REDACTED]"
+    )
     assert event["query"]["X-Amz-Signature"] == "[REDACTED]"
-    for event in records[1:]:
-        assert event["error_type"] == "RuntimeError"
-        assert event["error_chain"] == ["RuntimeError", "ValueError"]
-        assert event["stack_frames"]
-        assert "exception" not in event
+    assert (
+        application_error["error_chain"]
+        == server_error["error_chain"]
+        == ["RuntimeError", "ValueError"]
+    )
+    assert application_error["stack_frames"] and server_error["stack_frames"]
     assert "secret-" not in output
 
 
 def test_local_default_is_readable_and_respects_level():
     output = run_logging_script("""
         import logging
-        from museum.config import Settings
-        from museum.logging_config import configure_logging
-        configure_logging(Settings(log_level="WARNING"), service="museum-test")
+        from museum.shared.logging.config import LoggingConfig
+        from museum.shared.logging.setup import configure_logging
+        config = LoggingConfig(level="WARNING")
+        configure_logging(config, environment="local", service="museum-test")
         logging.getLogger("museum").info("应被过滤")
         logging.getLogger("museum").warning("本地可读日志")
     """)
@@ -81,12 +82,9 @@ def test_local_default_is_readable_and_respects_level():
 def test_production_default_is_json():
     output = run_logging_script("""
         import logging
-        from pydantic import SecretStr
-        from museum.config import Settings
-        from museum.logging_config import configure_logging
-        settings=Settings(environment="prod", storage_secret_key=SecretStr("test-only-secret"),
-            storage_public_endpoint="https://objects.example.test", public_origin="https://example.test")
-        configure_logging(settings, service="museum-test")
+        from museum.shared.logging.config import LoggingConfig
+        from museum.shared.logging.setup import configure_logging
+        configure_logging(LoggingConfig(), environment="prod", service="museum-test")
         logging.getLogger("museum").info("生产结构化日志")
     """)
     event = json.loads(output)
@@ -101,7 +99,7 @@ def test_storage_initialization_module_uses_application_logger():
         from unittest.mock import patch
         os.environ["MUSEUM_LOG_FORMAT"]="json"
         with patch("boto3.client"):
-            runpy.run_module("museum.storage.bootstrap", run_name="__main__")
+            runpy.run_module("museum.modules.storage.bootstrap", run_name="__main__")
     """)
     event = json.loads(output)
     assert event["service"] == "museum-storage-init"

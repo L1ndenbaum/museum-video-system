@@ -6,7 +6,7 @@ import pytest
 from dishka import AsyncContainer
 
 from museum.app import create_app
-from museum.config import Settings
+from museum.shared.config.settings import Settings
 
 
 @pytest.mark.parametrize("operation", ["get", "close"])

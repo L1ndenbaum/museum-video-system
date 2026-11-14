@@ -5,7 +5,7 @@
 
 ## 当前能力
 
-- Python **3.12**、FastAPI、Dishka；SQLAlchemy + PostgreSQL，Alembic 管理迁移。
+- Python **3.12**、FastAPI、Dishka；SQLAlchemy 异步 ORM、asyncpg、PostgreSQL，Alembic 管理迁移。
 - Go 业务网关使用公开发布的 `stellarmesh-sdk/sdk/go/gateway v0.5.1`。
 - React **19**、Vite、Tailwind CSS **4**、shadcn/ui、TanStack Query；HTTP 使用 `@stellarmesh/sdk@0.3.1`。
 - RustFS **1.0.5** 私有存储桶、预签名 PUT、版本固定、大小/类型校验及幂等确认。
@@ -45,9 +45,9 @@ python3 scripts/smoke_upload.py /absolute/path/to/sample.mp4
 
 ```text
 backend/              Python 服务、迁移和 API 契约测试
-  src/museum/api/     HTTP 信封、异常边界、路由
-  src/museum/videos/  上传/视频 DTO、应用服务、持久化模型
-  src/museum/storage/ S3 适配器与显式初始化命令
+  src/museum/api/     路由装配、系统信息和健康检查
+  src/museum/shared/  配置组装、HTTP 信封与错误处理、日志、数据库连接
+  src/museum/modules/ 视频上传与对象存储，各自在 config.py 声明配置
 gateway/              SDK 路由装配、S3 签名 Host 适配
 frontend/             React 应用与生成的 API 类型
 contracts/            导出的 OpenAPI JSON

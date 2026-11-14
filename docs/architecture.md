@@ -20,8 +20,8 @@ RustFS、数据库、Python 后端没有宿主发布端口。前端产物是纯�
 
 ## 后端组织
 
-`api` 处理 HTTP 和异常语义，`videos` 承载上传/视频应用服务与关系模型，`storage` 适配 S3。
-Dishka 管理 APP 级配置、数据库 engine、存储 client，以及 REQUEST 级 session 和服务；所有资源由容器关闭。
+`modules/videos` 持有视频路由、DTO、ORM 模型和上传策略。`modules/storage` 持有 Stellarmesh 对象适配器和桶初始化命令。两者分别在自己的 `config.py` 声明配置，由 `shared/config/settings.py` 组装并读取既有 `MUSEUM_*` 环境变量。应用入口用 Dishka 将各组配置注入对应模块。
+`shared/http` 统一响应信封与异常处理，`shared/logging` 管理结构化日志。`shared/db/db.py` 通过 SQLAlchemy 的异步引擎和 asyncpg 建立 PostgreSQL 连接。每个应用进程共享一个连接池，请求各自使用独立的 `AsyncSession`。模块拥有事务边界。Alembic 复用相同的引擎工厂，并在独立进程中释放连接池。
 对象存储使用 PyPI 发布的 `stellarmesh-objectstorage==0.1.0` 异步客户端，启动时在应用事件循环中打开，生命周期结束时释放。保留项目的 `ObjectStorage` 端口，SDK 的错误与元数据在适配器内映射为业务契约。
 数据库迁移和存储初始化是显式的一次性 Compose 服务，不在每个 HTTP worker 启动时执行 DDL。
 不引入只有一次转发的通用 repository/unit-of-work 框架；跨模块事务和复杂领域出现后再收敛接口。

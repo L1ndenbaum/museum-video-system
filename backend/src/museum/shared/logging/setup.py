@@ -6,7 +6,7 @@ from typing import Any
 
 from stellarmesh_logging import JSONFormatter, PrettyFormatter
 
-from museum.config import Settings
+from museum.shared.logging.config import LoggingConfig
 
 
 class SafeExceptionFilter(logging.Filter):
@@ -31,17 +31,17 @@ class SafeExceptionFilter(logging.Filter):
         return result
 
 
-def logging_config(settings: Settings, *, service: str = "museum-backend") -> dict[str, Any]:
-    use_json = settings.log_format == "json" or (
-        settings.log_format == "auto" and settings.environment == "prod"
-    )
+def logging_config(
+    config: LoggingConfig, *, environment: str, service: str = "museum-backend"
+) -> dict[str, Any]:
+    use_json = config.format == "json" or (config.format == "auto" and environment == "prod")
     return {
         "version": 1,
         "disable_existing_loggers": False,
         "formatters": {
             "stellarmesh": {
                 "()": JSONFormatter if use_json else PrettyFormatter,
-                "static_fields": {"service": service, "environment": settings.environment},
+                "static_fields": {"service": service, "environment": environment},
                 "extra_sensitive_keys": (
                     "database_url",
                     "storage_access_key",
@@ -70,12 +70,12 @@ def logging_config(settings: Settings, *, service: str = "museum-backend") -> di
         "loggers": {
             name: {"level": level, "handlers": [], "propagate": name != "uvicorn.access"}
             for name, level in {
-                "museum": settings.log_level,
-                "uvicorn": settings.log_level,
-                "uvicorn.error": settings.log_level,
+                "museum": config.level,
+                "uvicorn": config.level,
+                "uvicorn.error": config.level,
                 # 请求访问记录由网关负责，避免 Uvicorn 将完整查询字符串写入消息正文。
                 "uvicorn.access": "WARNING",
-                "alembic": settings.log_level,
+                "alembic": config.level,
                 # 应用 DEBUG 不应打开存储 SDK 的请求头和签名诊断。
                 "botocore": "WARNING",
                 "aiobotocore": "WARNING",
@@ -89,5 +89,5 @@ def logging_config(settings: Settings, *, service: str = "museum-backend") -> di
     }
 
 
-def configure_logging(settings: Settings, *, service: str) -> None:
-    logging.config.dictConfig(logging_config(settings, service=service))
+def configure_logging(config: LoggingConfig, *, environment: str, service: str) -> None:
+    logging.config.dictConfig(logging_config(config, environment=environment, service=service))

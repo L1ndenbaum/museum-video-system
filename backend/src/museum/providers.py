@@ -1,29 +1,36 @@
 from collections.abc import AsyncIterator
 
-from dishka import Provider, Scope, provide
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
+from dishka import Provider, Scope, from_context, provide
 
-from museum.config import Settings
-from museum.db import create_engine
-from museum.storage.s3 import ObjectStorage, open_storage
-from museum.videos.service import VideoService
+from museum.modules.storage.config import StorageConfig
+from museum.modules.storage.s3 import ObjectStorage, open_storage
+from museum.modules.videos.config import UploadConfig
+from museum.modules.videos.service import VideoService
+from museum.shared.config.settings import Settings
+from museum.shared.db.config import DatabaseConfig
+
+
+class SettingsProvider(Provider):
+    scope = Scope.APP
+    settings = from_context(provides=Settings)
+
+    @provide
+    def database(self, settings: Settings) -> DatabaseConfig:
+        return settings.database
+
+    @provide
+    def storage(self, settings: Settings) -> StorageConfig:
+        return settings.storage
+
+    @provide
+    def upload(self, settings: Settings) -> UploadConfig:
+        return settings.upload
 
 
 class AppProvider(Provider):
     @provide(scope=Scope.APP)
-    async def engine(self, settings: Settings) -> AsyncIterator[AsyncEngine]:
-        engine = create_engine(settings)
-        yield engine
-        await engine.dispose()
-
-    @provide(scope=Scope.REQUEST)
-    async def session(self, engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
-        async with AsyncSession(engine, expire_on_commit=False) as session:
-            yield session
-
-    @provide(scope=Scope.APP)
-    async def storage(self, settings: Settings) -> AsyncIterator[ObjectStorage]:
-        async with open_storage(settings) as storage:
+    async def storage(self, config: StorageConfig) -> AsyncIterator[ObjectStorage]:
+        async with open_storage(config) as storage:
             yield storage
 
     service = provide(VideoService, scope=Scope.REQUEST)

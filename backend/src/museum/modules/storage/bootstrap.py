@@ -5,8 +5,9 @@ import boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError
 
-from museum.config import Settings
-from museum.logging_config import configure_logging
+from museum.modules.storage.config import StorageConfig
+from museum.shared.config.settings import Settings
+from museum.shared.logging.setup import configure_logging
 
 if TYPE_CHECKING:
     from mypy_boto3_s3 import S3Client
@@ -15,14 +16,14 @@ if TYPE_CHECKING:
 logger = logging.getLogger("museum.storage.bootstrap")
 
 
-def admin_client(settings: Settings) -> "S3Client":
+def admin_client(settings: StorageConfig) -> "S3Client":
     # SDK 明确不管理桶。只有初始化命令使用管理 API，HTTP 服务只通过 SDK 操作对象。
     return boto3.client(
         "s3",
-        endpoint_url=settings.storage_endpoint,
-        aws_access_key_id=settings.storage_access_key.get_secret_value(),
-        aws_secret_access_key=settings.storage_secret_key.get_secret_value(),
-        region_name=settings.storage_region,
+        endpoint_url=settings.endpoint,
+        aws_access_key_id=settings.access_key.get_secret_value(),
+        aws_secret_access_key=settings.secret_key.get_secret_value(),
+        region_name=settings.region,
         config=Config(
             signature_version="s3v4",
             s3={"addressing_style": "path"},
@@ -35,17 +36,17 @@ def admin_client(settings: Settings) -> "S3Client":
 
 def main() -> None:
     settings = Settings()
-    configure_logging(settings, service="museum-storage-init")
+    configure_logging(settings.log, environment=settings.environment, service="museum-storage-init")
     try:
-        bootstrap(settings)
+        bootstrap(settings.storage, settings.public_origin)
     except Exception:
         logger.error("对象存储初始化失败", exc_info=True)
         raise SystemExit(1) from None
 
 
-def bootstrap(settings: Settings) -> None:
+def bootstrap(settings: StorageConfig, public_origin: str) -> None:
     client = admin_client(settings)
-    bucket = settings.storage_bucket
+    bucket = settings.bucket
     try:
         try:
             client.head_bucket(Bucket=bucket)
@@ -59,7 +60,7 @@ def bootstrap(settings: Settings) -> None:
             CORSConfiguration={
                 "CORSRules": [
                     {
-                        "AllowedOrigins": [settings.public_origin],
+                        "AllowedOrigins": [public_origin],
                         "AllowedMethods": ["PUT", "GET", "HEAD"],
                         "AllowedHeaders": ["content-type"],
                         "ExposeHeaders": ["ETag", "x-amz-version-id"],

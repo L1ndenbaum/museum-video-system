@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from museum.app import create_app
-from museum.config import Settings
+from museum.shared.config.settings import Settings
 
 
 def main() -> None:

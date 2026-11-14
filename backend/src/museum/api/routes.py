@@ -3,18 +3,10 @@ from fastapi import APIRouter
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from museum.api.contracts import DTO, ApiEnvelope, AppError, ErrorEnvelope
-from museum.config import Settings
-from museum.storage.s3 import ObjectStorage
-from museum.videos.contracts import (
-    CompleteUploadRequest,
-    CreateUploadRequest,
-    CreateUploadResponse,
-    ListVideosRequest,
-    ListVideosResponse,
-    VideoResponse,
-)
-from museum.videos.service import VideoService
+from museum.modules.storage.s3 import ObjectStorage
+from museum.modules.videos.config import UploadConfig
+from museum.modules.videos.routes import router as video_router
+from museum.shared.http.contracts import DTO, ApiEnvelope, AppError, ErrorEnvelope
 
 router = APIRouter(
     prefix="/api/v1",
@@ -31,29 +23,11 @@ class SystemInfo(DTO):
 
 
 @router.post("/system/info", tags=["system"], operation_id="systemInfo")
-async def system_info(settings: FromDishka[Settings]) -> ApiEnvelope[SystemInfo]:
-    return ApiEnvelope(data=SystemInfo(upload_max_bytes=settings.upload_max_bytes))
+async def system_info(config: FromDishka[UploadConfig]) -> ApiEnvelope[SystemInfo]:
+    return ApiEnvelope(data=SystemInfo(upload_max_bytes=config.max_bytes))
 
 
-@router.post("/uploads/create", tags=["uploads"], operation_id="createUpload")
-async def create_upload(
-    body: CreateUploadRequest, service: FromDishka[VideoService]
-) -> ApiEnvelope[CreateUploadResponse]:
-    return ApiEnvelope(data=await service.create_upload(body))
-
-
-@router.post("/uploads/complete", tags=["uploads"], operation_id="completeUpload")
-async def complete_upload(
-    body: CompleteUploadRequest, service: FromDishka[VideoService]
-) -> ApiEnvelope[VideoResponse]:
-    return ApiEnvelope(data=await service.complete_upload(body))
-
-
-@router.post("/videos/list", tags=["videos"], operation_id="listVideos")
-async def list_videos(
-    body: ListVideosRequest, service: FromDishka[VideoService]
-) -> ApiEnvelope[ListVideosResponse]:
-    return ApiEnvelope(data=await service.list_videos(body))
+router.include_router(video_router)
 
 
 health_router = APIRouter(route_class=DishkaRoute, include_in_schema=False)

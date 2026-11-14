@@ -4,10 +4,9 @@ from uuid import uuid4
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from museum.api.contracts import AppError
-from museum.config import Settings
-from museum.storage.s3 import ObjectStorage
-from museum.videos.contracts import (
+from museum.modules.storage.s3 import ObjectStorage
+from museum.modules.videos.config import UploadConfig
+from museum.modules.videos.contracts import (
     CompleteUploadRequest,
     CreateUploadRequest,
     CreateUploadResponse,
@@ -15,17 +14,18 @@ from museum.videos.contracts import (
     ListVideosResponse,
     VideoResponse,
 )
-from museum.videos.models import Video
+from museum.modules.videos.models import Video
+from museum.shared.http.contracts import AppError
 
 
 class VideoService:
-    def __init__(self, session: AsyncSession, storage: ObjectStorage, settings: Settings) -> None:
+    def __init__(self, session: AsyncSession, storage: ObjectStorage, config: UploadConfig) -> None:
         self.session = session
         self.storage = storage
-        self.settings = settings
+        self.config = config
 
     async def create_upload(self, request: CreateUploadRequest) -> CreateUploadResponse:
-        if request.size_bytes > self.settings.upload_max_bytes:
+        if request.size_bytes > self.config.max_bytes:
             raise AppError("UPLOAD_TOO_LARGE", "视频超过当前上传大小上限", 413)
         now = datetime.now(UTC)
         video = Video(
@@ -37,7 +37,12 @@ class VideoService:
             created_at=now,
         )
         video.object_key = f"videos/{video.id}/source"
-        ticket = await self.storage.presign(video.object_key, video.content_type, video.size_bytes)
+        ticket = await self.storage.presign(
+            video.object_key,
+            video.content_type,
+            video.size_bytes,
+            expires_in=self.config.expiry_seconds,
+        )
         video.expires_at = ticket.expires_at
         self.session.add(video)
         await self.session.commit()

@@ -1,51 +1,45 @@
 import asyncio
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
+from unittest.mock import AsyncMock
 
 import pytest
 from dishka import Provider, Scope, make_async_container, provide
 from fastapi.testclient import TestClient
-from pydantic import SecretStr
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from museum.api.contracts import AppError
-from museum.app import SettingsProvider, create_app
-from museum.config import Settings
-from museum.db import Base, create_engine
-from museum.providers import AppProvider
-from museum.storage.s3 import ObjectInfo, ObjectStorage, UploadTicket
-from museum.videos.models import Video
+from museum.app import create_app
+from museum.modules.storage.s3 import ObjectInfo, ObjectStorage, UploadTicket
+from museum.modules.videos.models import Video
+from museum.providers import AppProvider, SettingsProvider
+from museum.shared.config.settings import Settings
+from museum.shared.db.db import Base, DatabaseProvider, open_engine
+from museum.shared.http.contracts import AppError
 
 
 class FakeStorage:
-    info = ObjectInfo(42, "video/mp4", "version-one")
-    exists = False
-    inspections = 0
+    def __init__(self) -> None:
+        self.inspect = AsyncMock(side_effect=AppError("UPLOAD_NOT_FOUND", "对象尚未上传完成", 409))
 
-    async def presign(self, key: str, content_type: str, size: int) -> UploadTicket:
+    async def presign(
+        self, key: str, content_type: str, size: int, *, expires_in: int
+    ) -> UploadTicket:
         return UploadTicket(
             f"http://storage.test/museum-media/{key}?signature=example",
             {"Content-Type": content_type},
-            datetime.now(UTC) + timedelta(hours=1),
+            datetime.now(UTC) + timedelta(seconds=expires_in),
         )
-
-    async def inspect(self, key: str) -> ObjectInfo:
-        self.inspections += 1
-        if not self.exists:
-            raise AppError("UPLOAD_NOT_FOUND", "对象尚未上传完成", 409)
-        return self.info
 
     async def ready(self) -> None:
         pass
 
 
 @pytest.fixture
-def api(tmp_path) -> Iterator[tuple[TestClient, FakeStorage, Settings]]:
-    settings = Settings(
-        database_url=SecretStr(f"sqlite+aiosqlite:///{tmp_path / 'test.db'}"),
-        upload_max_bytes=100,
-    )
+def api(tmp_path, monkeypatch) -> Iterator[tuple[TestClient, FakeStorage, Settings]]:
+    monkeypatch.setenv("MUSEUM_DATABASE_URL", f"sqlite+aiosqlite:///{tmp_path / 'test.db'}")
+    monkeypatch.setenv("MUSEUM_UPLOAD_MAX_BYTES", "100")
+    settings = Settings()
     storage = FakeStorage()
 
     class TestProvider(Provider):
@@ -54,14 +48,16 @@ def api(tmp_path) -> Iterator[tuple[TestClient, FakeStorage, Settings]]:
             return storage
 
     async def prepare() -> None:
-        engine = create_engine(settings)
-        async with engine.begin() as connection:
+        async with open_engine(settings.database) as engine, engine.begin() as connection:
             await connection.run_sync(Base.metadata.create_all)
-        await engine.dispose()
 
     asyncio.run(prepare())
     container = make_async_container(
-        SettingsProvider(), AppProvider(), TestProvider(), context={Settings: settings}
+        SettingsProvider(),
+        DatabaseProvider(),
+        AppProvider(),
+        TestProvider(),
+        context={Settings: settings},
     )
     with TestClient(create_app(settings, container), raise_server_exceptions=False) as client:
         yield client, storage, settings
@@ -87,11 +83,12 @@ def test_upload_confirm_and_retry(api):
     missing = client.post("/api/v1/uploads/complete", json=body)
     assert missing.status_code == 409
     assert missing.json()["code"] == "UPLOAD_NOT_FOUND"
-    storage.exists = True
+    storage.inspect.side_effect = None
+    storage.inspect.return_value = ObjectInfo(42, "video/mp4", "version-one")
     completed = client.post("/api/v1/uploads/complete", json=body)
     assert completed.status_code == 200
     assert completed.json()["data"]["status"] == "uploaded"
-    storage.info = ObjectInfo(42, "video/mp4", "version-two")
+    storage.inspect.return_value = ObjectInfo(42, "video/mp4", "version-two")
     retried = client.post("/api/v1/uploads/complete", json=body)
     retried_data = retried.json()["data"]
     completed_data = completed.json()["data"]
@@ -100,7 +97,7 @@ def test_upload_confirm_and_retry(api):
         tzinfo=UTC
     ) == datetime.fromisoformat(completed_data.pop("uploaded_at")).replace(tzinfo=UTC)
     assert retried_data == completed_data
-    assert storage.inspections == 2
+    assert storage.inspect.await_count == 2
     listed = client.post("/api/v1/videos/list", json={}).json()["data"]
     assert listed["total"] == 1
     assert listed["items"][0]["id"] == session["video_id"]
@@ -133,8 +130,8 @@ def test_request_contract(api, overrides, status, code):
 )
 def test_confirmation_verifies_object(api, info, code):
     client, storage, _ = api
-    storage.exists = True
-    storage.info = info
+    storage.inspect.side_effect = None
+    storage.inspect.return_value = info
     video_id = create_upload(client).json()["data"]["video_id"]
     response = client.post("/api/v1/uploads/complete", json={"video_id": video_id})
     assert response.json()["code"] == code
@@ -142,17 +139,14 @@ def test_confirmation_verifies_object(api, info, code):
 
 
 def test_expired_upload_and_unknown_video(api):
-    client, storage, settings = api
-    storage.exists = True
+    client, _, settings = api
     video_id = create_upload(client).json()["data"]["video_id"]
 
     async def expire() -> None:
-        engine = create_engine(settings)
-        async with AsyncSession(engine) as session:
+        async with open_engine(settings.database) as engine, AsyncSession(engine) as session:
             video = await session.scalar(select(Video))
             video.expires_at = datetime.now(UTC) - timedelta(seconds=1)
             await session.commit()
-        await engine.dispose()
 
     asyncio.run(expire())
     assert (

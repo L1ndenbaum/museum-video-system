@@ -4,13 +4,13 @@ import logging
 from alembic import context
 from sqlalchemy import Connection
 
-from museum.config import Settings
-from museum.db import Base, create_engine
-from museum.logging_config import configure_logging
-from museum.videos import models  # noqa: F401
+from museum.modules.videos import models  # noqa: F401
+from museum.shared.config.settings import Settings
+from museum.shared.db.db import Base, open_engine
+from museum.shared.logging.setup import configure_logging
 
 settings = Settings()
-configure_logging(settings, service="museum-migrate")
+configure_logging(settings.log, environment=settings.environment, service="museum-migrate")
 logger = logging.getLogger("museum.migrations")
 
 
@@ -21,18 +21,15 @@ def migrate(connection: Connection) -> None:
 
 
 async def run() -> None:
-    engine = create_engine(settings)
-    try:
+    async with open_engine(settings.database) as engine:
         async with engine.connect() as connection:
             await connection.run_sync(migrate)
-    finally:
-        await engine.dispose()
 
 
 try:
     if context.is_offline_mode():
         context.configure(
-            url=settings.database_url.get_secret_value(),
+            url=settings.database.url.get_secret_value(),
             target_metadata=Base.metadata,
             literal_binds=True,
         )

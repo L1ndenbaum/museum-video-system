@@ -15,21 +15,21 @@ from stellarmesh_objectstorage import (
     ObjectInfo as SDKObjectInfo,
 )
 
-from museum.api.contracts import AppError
-from museum.config import Settings
-from museum.storage.s3 import S3Storage, open_storage
+from museum.modules.storage.config import StorageConfig
+from museum.modules.storage.s3 import S3Storage, open_storage
+from museum.modules.videos.config import UploadConfig
+from museum.shared.http.contracts import AppError
 
 
 def test_sdk_presign_uses_public_endpoint_and_browser_safe_headers():
     async def run():
-        settings = Settings(
-            storage_endpoint="http://storage.internal:9000",
-            storage_public_endpoint="https://objects.example.test",
-            upload_expiry_seconds=600,
+        settings = StorageConfig(
+            endpoint="http://storage.internal:9000",
+            public_endpoint="https://objects.example.test",
         )
         before = datetime.now(UTC)
         async with open_storage(settings) as storage:
-            ticket = await storage.presign("videos/资料/source", "video/mp4", 42)
+            ticket = await storage.presign("videos/资料/source", "video/mp4", 42, expires_in=600)
             parsed = urlsplit(ticket.url)
             query = parse_qs(parsed.query)
             assert parsed.netloc == "objects.example.test"
@@ -43,7 +43,7 @@ def test_sdk_presign_uses_public_endpoint_and_browser_safe_headers():
             assert ticket.headers == {"Content-Type": "video/mp4"}
             assert 599 <= (ticket.expires_at - before).total_seconds() <= 605
         with pytest.raises(AppError) as error:
-            await storage.presign("videos/after-close/source", "video/mp4", 42)
+            await storage.presign("videos/after-close/source", "video/mp4", 42, expires_in=600)
         assert error.value.code == "STORAGE_UNAVAILABLE"
 
     asyncio.run(run())
@@ -93,4 +93,4 @@ def test_sdk_cancellation_is_not_converted_to_business_error():
 @pytest.mark.parametrize("ttl", [59, 3601])
 def test_settings_reject_ttl_outside_sdk_contract(ttl):
     with pytest.raises(ValidationError):
-        Settings(upload_expiry_seconds=ttl)
+        UploadConfig(expiry_seconds=ttl)

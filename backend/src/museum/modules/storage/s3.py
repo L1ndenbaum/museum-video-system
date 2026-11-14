@@ -7,8 +7,8 @@ from typing import Protocol
 import aioboto3
 from stellarmesh_objectstorage import AsyncClient, ClientConfig, NotFoundError, StorageError
 
-from museum.api.contracts import AppError
-from museum.config import Settings
+from museum.modules.storage.config import StorageConfig
+from museum.shared.http.contracts import AppError
 
 
 @dataclass(frozen=True)
@@ -26,7 +26,9 @@ class UploadTicket:
 
 
 class ObjectStorage(Protocol):
-    async def presign(self, key: str, content_type: str, size: int) -> UploadTicket: ...
+    async def presign(
+        self, key: str, content_type: str, size: int, *, expires_in: int
+    ) -> UploadTicket: ...
 
     async def inspect(self, key: str) -> ObjectInfo: ...
 
@@ -34,21 +36,20 @@ class ObjectStorage(Protocol):
 
 
 @asynccontextmanager
-async def open_storage(settings: Settings) -> AsyncIterator[ObjectStorage]:
+async def open_storage(settings: StorageConfig) -> AsyncIterator[ObjectStorage]:
     config = ClientConfig(
-        bucket=settings.storage_bucket,
-        region=settings.storage_region,
-        endpoint=settings.storage_endpoint,
-        presign_endpoint=settings.storage_public_endpoint,
+        bucket=settings.bucket,
+        region=settings.region,
+        endpoint=settings.endpoint,
+        presign_endpoint=settings.public_endpoint,
         use_path_style=True,
         connect_timeout=5,
         read_timeout=15,
         max_attempts=3,
-        default_presign_ttl=settings.upload_expiry_seconds,
     )
     session = aioboto3.Session(
-        aws_access_key_id=settings.storage_access_key.get_secret_value(),
-        aws_secret_access_key=settings.storage_secret_key.get_secret_value(),
+        aws_access_key_id=settings.access_key.get_secret_value(),
+        aws_secret_access_key=settings.secret_key.get_secret_value(),
     )
     # SDK 持有内部请求和公网签名两套连接；在同一事件循环内打开、复用并关闭。
     async with AsyncClient(config, session=session) as client:
@@ -59,9 +60,13 @@ class S3Storage:
     def __init__(self, client: AsyncClient) -> None:
         self.client = client
 
-    async def presign(self, key: str, content_type: str, size: int) -> UploadTicket:
+    async def presign(
+        self, key: str, content_type: str, size: int, *, expires_in: int
+    ) -> UploadTicket:
         try:
-            request = await self.client.presign_put(key, content_type=content_type, size=size)
+            request = await self.client.presign_put(
+                key, content_type=content_type, size=size, expires_in=expires_in
+            )
         except StorageError as exc:
             raise AppError("STORAGE_UNAVAILABLE", "对象存储暂不可用", 503) from exc
         # Content-Length 仍参与 SDK 签名，但由浏览器根据 File 请求体生成，不能交给 JS 设置。

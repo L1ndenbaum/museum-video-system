@@ -1,7 +1,7 @@
 import uvicorn
 
-from museum.config import Settings
-from museum.logging_config import logging_config
+from museum.shared.config.settings import Settings
+from museum.shared.logging.setup import logging_config
 
 
 def main() -> None:
@@ -13,7 +13,7 @@ def main() -> None:
         port=8000,
         proxy_headers=False,
         access_log=False,
-        log_config=logging_config(settings),
+        log_config=logging_config(settings.log, environment=settings.environment),
     )
 
 
