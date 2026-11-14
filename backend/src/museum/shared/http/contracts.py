@@ -1,13 +1,16 @@
 from pydantic import BaseModel, ConfigDict
 
+SUCCESS_CODE = "SUCCESS"
+SUCCESS_MESSAGE = "操作成功"
+
 
 class DTO(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
 class ApiEnvelope[T](BaseModel):
-    code: str = "SUCCESS"
-    message: str = "操作成功"
+    code: str = SUCCESS_CODE
+    message: str = SUCCESS_MESSAGE
     data: T
 
 
