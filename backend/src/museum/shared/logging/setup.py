@@ -34,13 +34,12 @@ class SafeExceptionFilter(logging.Filter):
 def logging_config(
     config: LoggingConfig, *, environment: str, service: str = "museum-backend"
 ) -> dict[str, Any]:
-    use_json = config.format == "json" or (config.format == "auto" and environment == "prod")
     return {
         "version": 1,
         "disable_existing_loggers": False,
         "formatters": {
             "stellarmesh": {
-                "()": JSONFormatter if use_json else PrettyFormatter,
+                "()": JSONFormatter if config.format == "json" else PrettyFormatter,
                 "static_fields": {"service": service, "environment": environment},
                 "extra_sensitive_keys": (
                     "database_url",

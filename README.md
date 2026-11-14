@@ -117,8 +117,8 @@ HTTP 服务通过 Dishka 在应用生命周期内打开、复用和关闭 Stella
 
 | 配置 | 行为 |
 | --- | --- |
-| `MUSEUM_LOG_FORMAT=auto` | 默认值；local 使用 Pretty，prod 使用单行 JSON |
-| `MUSEUM_LOG_FORMAT=pretty/json` | 显式指定格式，模板分别使用 pretty 和 json |
+| `MUSEUM_LOG_FORMAT=pretty` | 本地模板使用可读日志。省略此变量时后端也使用此格式 |
+| `MUSEUM_LOG_FORMAT=json` | 生产模板使用单行 JSON 日志 |
 | `MUSEUM_LOG_LEVEL=INFO` | 应用日志级别，可选 DEBUG、INFO、WARNING、ERROR、CRITICAL |
 
 日志包含 `service`、`environment`，HTTP 服务错误附带错误码、路由模板和合法请求 ID。凭据字段、签名地址字段由 SDK 脱敏；异常仅记录类型、cause 类型链和栈位置，不展开异常正文。消息正文不能拼接凭据或签名 URL，Formatter 不扫描任意文本。

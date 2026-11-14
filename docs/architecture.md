@@ -68,7 +68,7 @@ HEAD 验证的是存储元数据，不证明视频可解码或 MIME 真实。后
 
 ## 日志边界
 
-使用 `stellarmesh-logging==0.5.1` 的标准库 Formatter；Handler、进程入口、级别和输出流由项目装配。local 默认 Pretty，prod 默认单行 JSON，统一写 stdout。
+使用 `stellarmesh-logging==0.5.1` 的标准库 Formatter。环境模板通过 `MUSEUM_LOG_FORMAT` 显式指定格式，本地为 `pretty`，生产为 `json`，统一写 stdout。
 日志不引入远程采集服务，也不承担业务审计事务。HTTP 访问事件沿用网关日志；后端记录应用事件、依赖故障和服务生命周期。
 
 SDK 只按字段清洗，不扫描任意消息和异常字符串。项目 Handler 的过滤器复制 LogRecord，将异常转换为类型、cause 类型链和栈位置；生命周期错误在进入 Starlette 的预格式化消息边界前转换为安全通用异常。初始化和迁移命令在记录失败后以非零状态退出。

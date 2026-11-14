@@ -4,5 +4,5 @@ from pydantic import BaseModel
 
 
 class LoggingConfig(BaseModel):
-    format: Literal["auto", "pretty", "json"] = "auto"
+    format: Literal["pretty", "json"] = "pretty"
     level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"

@@ -79,19 +79,6 @@ def test_local_default_is_readable_and_respects_level():
     assert not output.startswith("{")
 
 
-def test_production_default_is_json():
-    output = run_logging_script("""
-        import logging
-        from museum.shared.logging.config import LoggingConfig
-        from museum.shared.logging.setup import configure_logging
-        configure_logging(LoggingConfig(), environment="prod", service="museum-test")
-        logging.getLogger("museum").info("生产结构化日志")
-    """)
-    event = json.loads(output)
-    assert event["environment"] == "prod"
-    assert event["msg"] == "生产结构化日志"
-
-
 def test_storage_initialization_module_uses_application_logger():
     output = run_logging_script("""
         import os
