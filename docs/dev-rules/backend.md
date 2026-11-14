@@ -1,6 +1,7 @@
 # 后端开发规则
 
 - 使用 Python 3.12、FastAPI、Dishka。业务切片放在 `backend/src/museum/modules/<模块>/`，路由、DTO、服务和 ORM 模型与所属业务放在一起。
+- 模块从自己的 `routes.py` 导出 `router`，在 `museum/api/router.py` 显式挂载。根路由统一管理 `/api/v1` 前缀和错误响应声明；`create_app()` 单独挂载 `/health`，供部署探针调用。
 - 模块在自己的 `config.py` 声明配置类型、默认值和约束。`shared/config/settings.py` 组装配置并处理跨模块校验。入口读取环境变量，Dishka 注入模块实际使用的配置类型。变更配置时核对已有 `MUSEUM_*` 名称、两套模板和 Compose 的传入值。
 - 异步 SQLAlchemy 使用 asyncpg 连接 PostgreSQL。`shared/db` 提供应用级引擎和请求级 `AsyncSession`。并发任务各用独立会话，事务边界由业务操作决定。表结构变更通过 Alembic 显式迁移，新增模型需纳入迁移元数据。
 - 普通 JSON 接口优先 POST。使用 `shared/http` 的 `ApiEnvelope` 与异常处理，成功码为字符串 `SUCCESS`，错误使用对应 HTTP 状态和稳定的字符串错误码。对外接口变更后运行 `make api`，同时提交 OpenAPI 和生成的前端类型。

@@ -6,7 +6,8 @@ from dishka import AsyncContainer, make_async_container
 from dishka.integrations.fastapi import setup_dishka
 from fastapi import FastAPI
 
-from museum.api.routes import health_router, router
+from museum.api.health import router as health_router
+from museum.api.router import router as api_router
 from museum.providers import AppProvider, SettingsProvider
 from museum.shared.config.settings import Settings
 from museum.shared.db.db import DatabaseProvider
@@ -49,7 +50,7 @@ def create_app(
         docs_url="/api/docs" if settings.environment == "local" else None,
         redoc_url=None,
     )
-    app.include_router(router)
+    app.include_router(api_router)
     app.include_router(health_router)
     setup_dishka(container, app)
 
