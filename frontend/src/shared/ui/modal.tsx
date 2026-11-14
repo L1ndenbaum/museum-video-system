@@ -1,3 +1,4 @@
+import { X } from "lucide-react";
 import { useDialogFocus } from "./use-dialog-focus";
 import type { ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -49,7 +50,7 @@ export function Modal({
               aria-label="关闭弹窗"
               className="flex h-8 w-8 shrink-0 items-center justify-center border border-foreground-950/15 text-foreground-600 hover:text-primary-700"
             >
-              <i className="ri-close-line" aria-hidden="true" />
+              <X className="size-4" aria-hidden="true" />
             </button>
           </header>
           <div className="px-5 py-4">{children}</div>

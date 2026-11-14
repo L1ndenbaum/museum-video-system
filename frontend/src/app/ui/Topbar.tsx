@@ -1,3 +1,4 @@
+import { Bell, ChevronDown, ChevronRight, Menu, Search } from "lucide-react";
 import { useWorkspace } from "@/features/catalog-workspace";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -58,7 +59,7 @@ export default function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
         aria-label="打开菜单"
         className="flex h-9 w-9 cursor-pointer items-center justify-center rounded border border-foreground-950/12 text-foreground-700 lg:hidden"
       >
-        <i aria-hidden="true" className="ri-menu-line text-lg leading-none" />
+        <Menu aria-hidden="true" className="size-[18px]" />
       </button>
 
       <nav
@@ -66,9 +67,9 @@ export default function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
         className="hidden min-w-0 items-center gap-2 text-xs text-foreground-400 sm:flex"
       >
         <span className="whitespace-nowrap">中国国家博物馆</span>
-        <i aria-hidden="true" className="ri-arrow-right-s-line text-sm leading-none" />
+        <ChevronRight aria-hidden="true" className="size-3.5" />
         <span className="whitespace-nowrap">藏知工作台</span>
-        <i aria-hidden="true" className="ri-arrow-right-s-line text-sm leading-none" />
+        <ChevronRight aria-hidden="true" className="size-3.5" />
         <span className="whitespace-nowrap text-foreground-800">{current}</span>
       </nav>
 
@@ -83,9 +84,9 @@ export default function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
           </a>
         )}
         <form onSubmit={handleSearch} className="relative hidden md:block">
-          <i
+          <Search
             aria-hidden="true"
-            className="ri-search-line pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-base leading-none text-foreground-400"
+            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-foreground-400"
           />
           <input
             type="search"
@@ -105,7 +106,7 @@ export default function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
             aria-expanded={noticeOpen}
             className="relative flex h-9 w-9 cursor-pointer items-center justify-center rounded border border-foreground-950/12 text-foreground-600 transition-colors hover:text-foreground-950"
           >
-            <i aria-hidden="true" className="ri-notification-3-line text-base leading-none" />
+            <Bell aria-hidden="true" className="size-4" />
             {notices.length > 0 && (
               <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-secondary-500" />
             )}
@@ -148,10 +149,7 @@ export default function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
           <span className="whitespace-nowrap text-xs text-foreground-700">
             {mode === "demo" ? "演示用户" : "本地工作空间"}
           </span>
-          <i
-            aria-hidden="true"
-            className="ri-arrow-down-s-line text-sm leading-none text-foreground-400"
-          />
+          <ChevronDown aria-hidden="true" className="size-3.5 text-foreground-400" />
         </div>
       </div>
     </header>
