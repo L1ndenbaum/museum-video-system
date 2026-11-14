@@ -4,7 +4,8 @@ import logging
 from alembic import context
 from sqlalchemy import Connection
 
-from museum.modules.videos import models  # noqa: F401
+from museum.modules.accounts.models import Account  # noqa: F401
+from museum.modules.videos.models import Video  # noqa: F401
 from museum.shared.config.settings import Settings
 from museum.shared.db.db import Base, open_engine
 from museum.shared.logging.setup import configure_logging

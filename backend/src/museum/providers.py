@@ -2,6 +2,7 @@ from collections.abc import AsyncIterator
 
 from dishka import Provider, Scope, from_context, provide
 
+from museum.modules.accounts.service import AccountService, Passwords
 from museum.modules.videos.config import UploadConfig
 from museum.modules.videos.service import VideoService
 from museum.shared.config.settings import Settings
@@ -33,4 +34,6 @@ class AppProvider(Provider):
         async with open_storage(config) as storage:
             yield storage
 
+    passwords = provide(Passwords, scope=Scope.APP)
+    accounts = provide(AccountService, scope=Scope.REQUEST)
     service = provide(VideoService, scope=Scope.REQUEST)
