@@ -1,7 +1,7 @@
 .git
 .local
 data
-.env.*
+**/.env.*
 **/.venv
 **/node_modules
 **/dist

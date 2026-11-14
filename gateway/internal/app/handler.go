@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/L1ndenbaum/stellarmesh-sdk/sdk/go/gateway/sessionauth"
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -41,7 +43,7 @@ func (t storageTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	return t.base.RoundTrip(r)
 }
 
-func NewHandler(c Config) (http.Handler, error) {
+func NewHandler(c Config, store sessionStore, redisReady func(context.Context) error) (http.Handler, error) {
 	if err := c.Validate(); err != nil {
 		return nil, err
 	}
@@ -50,20 +52,44 @@ func NewHandler(c Config) (http.Handler, error) {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.ResponseHeaderTimeout = 30 * time.Second
 	client := &http.Client{Timeout: 5 * time.Second}
+	authenticator, err := sessionauth.NewAuthenticator(store)
+	if err != nil {
+		return nil, err
+	}
+	credential, err := sdk.CookieCredential(sessionCookie)
+	if err != nil {
+		return nil, err
+	}
+	routes := []sdk.Route{}
+	for i, path := range c.PublicPaths {
+		routes = append(routes, sdk.Route{
+			Name: "public_" + strconv.Itoa(i), Match: sdk.RouteMatch{ExactPath: path},
+			Upstream: "backend", Access: sdk.AccessPublic, MaxBodyBytes: 1 << 20,
+		})
+	}
+	routes = append(routes,
+		sdk.Route{Name: "api", Match: sdk.RouteMatch{PathPrefix: "/api/"}, Upstream: "backend", Access: sdk.AccessProtected, MaxBodyBytes: 1 << 20},
+		sdk.Route{Name: "objects", Match: sdk.RouteMatch{
+			PathPrefix: "/" + c.Bucket + "/videos/", Methods: []string{"PUT", "GET", "HEAD", "OPTIONS"},
+		}, Upstream: "storage", Access: sdk.AccessPublic, MaxBodyBytes: c.UploadMaxBytes},
+	)
+	backend, _ := url.Parse(c.BackendURL)
+	csrf := http.NewCrossOriginProtection()
 	return sdk.New(
-		sdk.WithRoutes(
-			sdk.Route{Name: "api", Match: sdk.RouteMatch{PathPrefix: "/api/"},
-				Upstream: "backend", Access: sdk.AccessPublic, MaxBodyBytes: 1 << 20},
-			sdk.Route{Name: "objects", Match: sdk.RouteMatch{
-				PathPrefix: "/" + c.Bucket + "/videos/",
-				Methods:    []string{"PUT", "GET", "HEAD", "OPTIONS"},
-			}, Upstream: "storage", Access: sdk.AccessPublic, MaxBodyBytes: c.UploadMaxBytes},
-		),
+		sdk.WithRoutes(routes...),
+		sdk.WithAuthenticator(authenticator, credential),
+		sdk.WithBeforeProxyPolicy(sdk.BeforeProxyPolicyFunc(func(_ context.Context, r *http.Request, req sdk.RequestContext) (sdk.PolicyDecision, error) {
+			// 对象域使用独立的预签名授权及 CORS，Cookie 仅用于业务 API。
+			return sdk.PolicyDecision{Allowed: req.Route.Upstream == "storage" || csrf.Check(r) == nil}, nil
+		})),
 		sdk.WithUpstreams(
 			sdk.Upstream{Name: "backend", URL: c.BackendURL},
 			sdk.Upstream{Name: "storage", URL: c.StorageURL},
 		),
-		sdk.WithTransport(storageTransport{transport, internal.Host, public.Host}),
+		sdk.WithTransport(sessionTransport{
+			base: storageTransport{transport, internal.Host, public.Host}, backendHost: backend.Host,
+			store: store, ttl: c.SessionTTL, secure: c.CookieSecure,
+		}),
 		sdk.WithSlogAccessLogger(sdk.SlogAccessLoggerConfig{}),
 		sdk.WithErrorResponder(sdk.ErrorResponderFunc(func(w http.ResponseWriter, _ *http.Request, e sdk.GatewayError) {
 			respond(w, e.Status, envelope{Code: "GATEWAY_" + strings.ToUpper(e.Code), Message: e.Message})
@@ -71,6 +97,9 @@ func NewHandler(c Config) (http.Handler, error) {
 		sdk.WithHealth(sdk.HealthConfig{
 			Service: "museum-gateway", CheckTimeout: 6 * time.Second,
 			Readiness: sdk.ReadinessCheckerFunc(func(ctx context.Context) error {
+				if err := redisReady(ctx); err != nil {
+					return err
+				}
 				r, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(c.BackendURL, "/")+"/health/ready", nil)
 				if err != nil {
 					return err

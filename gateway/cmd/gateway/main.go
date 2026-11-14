@@ -10,6 +10,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/L1ndenbaum/stellarmesh-sdk/sdk/go/gateway/sessionauth"
+	"github.com/redis/go-redis/v9"
+
 	"museum-video-system/gateway/internal/app"
 )
 
@@ -26,7 +29,17 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	handler, err := app.NewHandler(config)
+	options, err := redis.ParseURL(config.RedisURL)
+	if err != nil {
+		return errors.New("GATEWAY_REDIS_URL 无效")
+	}
+	client := redis.NewClient(options)
+	defer client.Close()
+	store, err := sessionauth.NewStore(sessionauth.StoreConfig{Client: client, ProjectScope: "museum", MaxSessionsPerUser: 3})
+	if err != nil {
+		return err
+	}
+	handler, err := app.NewHandler(config, store, func(ctx context.Context) error { return client.Ping(ctx).Err() })
 	if err != nil {
 		return err
 	}

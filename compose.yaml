@@ -28,6 +28,18 @@ x-backend: &backend
     MUSEUM_UPLOAD_EXPIRY_SECONDS: ${MUSEUM_UPLOAD_EXPIRY_SECONDS:?}
 
 services:
+  redis:
+    image: redis:8.2-alpine
+    restart: unless-stopped
+    command: [redis-server, --appendonly, "yes"]
+    volumes:
+      - session-data:/data
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
   postgres:
     image: postgres:18-alpine
     restart: unless-stopped
@@ -95,16 +107,20 @@ services:
       <<: *build
       dockerfile: gateway/Dockerfile
     restart: unless-stopped
+    env_file:
+      - ./gateway/.env.${MUSEUM_ENVIRONMENT:?}.example
+      - path: ./gateway/.env.${MUSEUM_ENVIRONMENT:?}
+        required: false
     environment:
-      GATEWAY_LISTEN: ':8080'
-      BACKEND_URL: http://backend:8000
       MUSEUM_STORAGE_ENDPOINT: http://rustfs:9000
       MUSEUM_STORAGE_PUBLIC_ENDPOINT: ${MUSEUM_STORAGE_PUBLIC_ENDPOINT:?}
       MUSEUM_STORAGE_BUCKET: ${MUSEUM_STORAGE_BUCKET:?}
       MUSEUM_UPLOAD_MAX_BYTES: ${MUSEUM_UPLOAD_MAX_BYTES:?}
     ports:
-      - '127.0.0.1:${GATEWAY_HOST_PORT:?}:8080'
+      - '127.0.0.1:${GATEWAY_HOST_PORT:-18000}:8080'
     depends_on:
+      redis:
+        condition: service_healthy
       backend:
         condition: service_healthy
     healthcheck:
@@ -127,5 +143,6 @@ services:
       retries: 5
 
 volumes:
+  session-data:
   postgres-data:
   rustfs-data:

@@ -1,13 +1,22 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/L1ndenbaum/stellarmesh-sdk/sdk/go/gateway/sessionauth"
 )
+
+type missingSessions struct{ *sessionauth.Store }
+
+func (missingSessions) Lookup(context.Context, string) (sessionauth.Session, bool, error) {
+	return sessionauth.Session{}, false, nil
+}
 
 func TestRoutesAndSignedObjectTransport(t *testing.T) {
 	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -31,7 +40,7 @@ func TestRoutesAndSignedObjectTransport(t *testing.T) {
 	}))
 	defer storage.Close()
 	handler, err := NewHandler(Config{BackendURL: backend.URL, StorageURL: storage.URL,
-		StoragePublicURL: "https://storage.example.com", Bucket: "museum-media", UploadMaxBytes: 1024})
+		StoragePublicURL: "https://storage.example.com", Bucket: "museum-media", UploadMaxBytes: 1024, PublicPaths: []string{loginPath, registerPath}}, missingSessions{}, func(context.Context) error { return nil })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +48,7 @@ func TestRoutesAndSignedObjectTransport(t *testing.T) {
 		method, path, body string
 		status             int
 	}{
-		{"POST", "/api/v1/videos/list", "{}", 200},
+		{"POST", "/api/v1/videos/list", "{}", 401},
 		{"PUT", "/museum-media/videos/id/a%20b?X-Amz-Signature=test%2Bvalue&X-Amz-SignedHeaders=host", "video", 200},
 		{"DELETE", "/museum-media/videos/id/source", "", 404},
 		{"GET", "/museum-media/", "", 404},
