@@ -1,0 +1,9 @@
+# 后端开发规则
+
+- 使用 Python 3.12、FastAPI、Dishka。业务切片放在 `backend/src/museum/modules/<模块>/`，路由、DTO、服务和 ORM 模型与所属业务放在一起。
+- 模块在自己的 `config.py` 声明配置类型、默认值和约束。`shared/config/settings.py` 组装配置并处理跨模块校验。入口读取环境变量，Dishka 注入模块实际使用的配置类型。变更配置时核对已有 `MUSEUM_*` 名称、两套模板和 Compose 的传入值。
+- 异步 SQLAlchemy 使用 asyncpg 连接 PostgreSQL。`shared/db` 提供应用级引擎和请求级 `AsyncSession`。并发任务各用独立会话，事务边界由业务操作决定。表结构变更通过 Alembic 显式迁移，新增模型需纳入迁移元数据。
+- 普通 JSON 接口优先 POST。使用 `shared/http` 的 `ApiEnvelope` 与异常处理，成功码为字符串 `SUCCESS`，错误使用对应 HTTP 状态和稳定的字符串错误码。对外接口变更后运行 `make api`，同时提交 OpenAPI 和生成的前端类型。
+- 对象操作使用已发布的 Stellarmesh 异步 SDK。签名绑定内容类型和字节数，完成确认校验对象并保存版本。后续处理读取已确认的版本。桶初始化和 CORS 通过独立的 `storage-init` 入口管理。
+- 使用 `shared/logging` 配置的日志。请求失败记录错误码、路由模板和请求 ID。凭据、签名 URL 及底层异常正文不得进入消息文本。
+- Python 格式与静态检查使用 Ruff 和严格模式 mypy，依赖与 `backend/uv.lock` 一起维护。
