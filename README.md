@@ -14,12 +14,14 @@
 
 ## 本地启动
 
-需要 Docker Engine 与 Docker Compose。应用入口默认使用 18080/18081，网关和前端宿主端口使用 18000/18001，均只绑定回环地址。
+需要 Docker Engine 与 Docker Compose。本地浏览器从前端 Caddy 的 18080 端口访问页面和同源 API。对象上传从 18081 直接进入业务网关，Vite 开发代理使用网关的 18000 端口。三个端口均只绑定回环地址。
 
 ```sh
 cp .env.local.example .env.local
-docker compose --env-file .env.local -f compose.yaml -f compose.local.yaml up -d --build --wait
+docker compose --env-file .env.local up -d --build --wait
 ```
+
+本地模板中的 `COMPOSE_FILE` 会自动加载 `compose.local.yaml`。从双 Caddy 配置升级时，请在已有的 `.env.local` 中同步 `COMPOSE_FILE=compose.yaml:compose.local.yaml` 和 `FRONTEND_HOST_PORT=18080`。首次启动前停止旧项目的 `edge` 容器，释放 18080、18081。
 
 - 页面：<http://localhost:18080>
 - 注册与登录：<http://localhost:18080/register>、<http://localhost:18080/login>
@@ -31,12 +33,12 @@ docker compose --env-file .env.local -f compose.yaml -f compose.local.yaml up -d
 
 首次启动会创建 PostgreSQL 表和私有存储桶，配置版本控制与准确的 CORS origin。
 无需构建代理时，`BUILD_HTTP_PROXY` 和 `BUILD_HTTPS_PROXY` 可留空或省略。使用宿主代理时，两项均可填 `http://host.docker.internal:9090`。构建使用 Docker 默认网络，代理需监听 Docker 网桥可达的地址。
-视频上传走 `浏览器 → Caddy → Go 网关 → RustFS`，视频字节不经过 Python 服务。
+本地视频上传走 `浏览器 → Go 网关 → RustFS`。生产的对象域名由系统 Caddy 转发到网关。
 前端显示的「已入库」只表示文件已验证并登记，**不表示完成分析或可被语义检索**。
 
 ```sh
 # 停止服务，保留数据库与对象存储卷
-docker compose --env-file .env.local -f compose.yaml -f compose.local.yaml down
+docker compose --env-file .env.local down
 
 # 使用一个小型 MP4 验证真实上传及并发确认；视频会保留在本地资料库
 # 先设置 MUSEUM_SMOKE_USERNAME 与 MUSEUM_SMOKE_PASSWORD 为已有本地验收账号
@@ -53,7 +55,7 @@ backend/              Python 服务、迁移和 API 契约测试
 gateway/              SDK 路由装配、S3 签名 Host 适配
 frontend/             React 应用、生成的 API 类型与静态容器 Caddyfile
 contracts/            导出的 OpenAPI JSON
-deploy/caddy/         本地入口、生产系统 Caddy 示例
+deploy/caddy/         生产系统 Caddy 示例
 docs/                 旧代码评估与架构边界
 data/                 旧原型数据，仅本地保留，忽略 Git 和 Docker 构建
 .local/               旧源代码归档、临时验收资料，不进入 Git

@@ -1,0 +1,6 @@
+:8080 {
+	handle /api/* {
+		reverse_proxy gateway:8080
+	}
+	import static.caddy
+}
