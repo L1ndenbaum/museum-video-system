@@ -70,8 +70,8 @@ Dishka 在每个进程的应用作用域管理百炼 AlibabaProvider。问答和
 SDK 只按字段清洗，不扫描任意消息和异常字符串。项目 Handler 的过滤器复制 LogRecord，将异常转换为类型、cause 类型链和栈位置；生命周期错误在进入 Starlette 的预格式化消息边界前转换为安全通用异常。初始化和迁移命令在记录失败后以非零状态退出。
 应用的 DEBUG 配置不下放给 Boto、HTTP 客户端或 SQL 诊断日志，避免请求头与参数进入消息正文。
 
-馆藏问答使用 v3 协议。Session 包含有序的 Turn，Turn 包含有序的 Item。每次 POST 创建独立的会话和轮次，生命周期跟随 HTTP 请求。SSE 的 `turn_event` 携带轮次 UUID 和从 1 递增的事件序号。`turn_started` 给出空轮次快照，第一条 `item_updated` 写入 UserMessageItem。后续按 Item UUID 替换快照并保留首次出现的位置，`item_delta` 给草稿追加文本。AgentMessageItem 和 AgentReasoningItem 分别承载回答与思考。
+馆藏问答使用共享的 v4 Agent 协议。Session 包含有序的 Turn，Turn 包含有序的 Item。每次 POST 创建独立的会话和轮次，生命周期跟随 HTTP 请求。SSE 的 `turn_event` 携带轮次 UUID 和从 1 递增的事件序号。`turn_started` 给出空轮次快照，第一条 `item_updated` 写入 UserMessageItem。后续按 Item UUID 替换快照并保留首次出现的位置，`item_delta` 给草稿追加文本。AgentMessageItem 和 AgentReasoningItem 分别承载回答与思考。
 
-工具开始和结束更新同一个 ToolCallItem。它保存模型调用标识、工具名、参数、状态和实际返回给模型的文本。`search_segments` 的 `result_text` 是 JSON 数组，每个候选片段携带本轮来源序号、稳定的 `segment_id` 和当时的时间范围、摘要与转写。成功且零命中的结果为 `"[]"`，没有工具返回时为 null。序列化后的 QA Turn 保留全部工具结果以及回答实际选用的片段，可按片段 ID 重新获取播放地址。
+工具开始和结束更新同一个 ToolCallItem。它保存模型调用标识、工具名、参数、状态和实际返回给模型的文本。`search_segments` 的 `result_text` 是 JSON 数组，每个候选片段携带本轮来源序号、稳定的 `segment_id` 和当时的时间范围、摘要与转写。成功且零命中的结果为 `"[]"`，没有工具返回时为 null。序列化后的 Turn 保留全部工具结果以及回答实际选用的片段，可按片段 ID 重新获取播放地址。
 
-QA Agent 使用自动工具选择，可直接回复、追问、换词检索或提交分段回答。相同检索词复用本轮结果，不同查询的片段按 ID 去重并沿用首次分配的来源序号。应用层最终快照的 `paragraphs` 包含模型选用的引用，仅根据本轮真实片段还原播放位置。普通文本回答省略分段内容或返回 null。校验重试会替换草稿，收到轮次终态后结束；断线或手动停止均不自动重放。
+QA Agent 使用自动工具选择，可直接回复、追问、换词检索或提交分段回答。相同检索词复用本轮结果，不同查询的片段按 ID 去重并沿用首次分配的来源序号。最终回答的 `text` 使用 `[片段 2](#source-2)` 表示选中的来源。页面只在完成的回答中把本轮成功检索的对应片段渲染为播放按钮。校验重试会替换草稿，收到轮次终态后结束；断线或手动停止均不自动重放。

@@ -2,7 +2,6 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import Field, JsonValue
-from typing_extensions import TypeVar
 
 from museum.shared.agent.base import AgentError, ProtocolModel
 
@@ -43,6 +42,3 @@ type AgentItem = Annotated[
     UserMessageItem | AgentMessageItem | AgentReasoningItem | ToolCallItem,
     Field(discriminator="kind"),
 ]
-
-# 默认按 kind 还原具体子类；业务可换用自己的联合类型以保留扩展字段。
-ItemT = TypeVar("ItemT", bound=Item, default=AgentItem)

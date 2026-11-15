@@ -15,20 +15,19 @@ from museum.modules.analysis.contracts import (
     SearchSegmentsResponse,
     SegmentHit,
 )
-from museum.modules.qa.contracts import (
-    AnswerItem,
-    AnswerParagraph,
-    QAEvent,
-    QAItemUpdated,
-    QAStreamEvent,
-    QATurn,
-    QATurnStarted,
-    QuestionText,
-)
+from museum.modules.qa.contracts import QuestionText
 from museum.modules.qa.projector import QuestionProjector
 from museum.shared.agent.base import AgentError
-from museum.shared.agent.events import TurnCompleted, TurnFailed
-from museum.shared.agent.items import UserMessageItem
+from museum.shared.agent.events import (
+    AgentEvent,
+    ItemUpdated,
+    TurnCompleted,
+    TurnEvent,
+    TurnFailed,
+    TurnStarted,
+)
+from museum.shared.agent.items import AgentMessageItem, UserMessageItem
+from museum.shared.agent.turn import Turn
 from museum.shared.http.contracts import AppError
 
 type SegmentSearch = Callable[[SearchSegmentsRequest], Awaitable[SearchSegmentsResponse]]
@@ -65,6 +64,10 @@ class Evidence:
 class CitedParagraph(BaseModel):
     text: str = Field(min_length=1)
     sources: list[Annotated[int, Field(ge=1)]] = Field(default_factory=list)
+
+    def linked_text(self) -> str:
+        links = (f"[片段 {n}](#source-{n})" for n in dict.fromkeys(self.sources))
+        return " ".join([self.text, *links])
 
 
 class Draft(BaseModel):
@@ -124,18 +127,18 @@ class QuestionService:
         self.agent = agent
         self.search = search
 
-    async def stream(self, question: str) -> AsyncGenerator[QAStreamEvent]:
+    async def stream(self, question: str) -> AsyncGenerator[TurnEvent]:
         # 首版每次提问创建独立的会话和轮次，ID 可随快照保留。
-        turn = QATurn(id=uuid4(), session_id=uuid4(), status="running", items=[])
+        turn = Turn(id=uuid4(), session_id=uuid4(), status="running", items=[])
         sequence = 0
 
-        def frame(event: QAEvent) -> QAStreamEvent:
+        def frame(event: AgentEvent) -> TurnEvent:
             nonlocal sequence
             sequence += 1
-            return QAStreamEvent(turn_id=turn.id, sequence=sequence, event=event)
+            return TurnEvent(turn_id=turn.id, sequence=sequence, event=event)
 
-        yield frame(QATurnStarted(turn=turn))
-        yield frame(QAItemUpdated(item=UserMessageItem(id=uuid4(), text=question)))
+        yield frame(TurnStarted(turn=turn))
+        yield frame(ItemUpdated(item=UserMessageItem(id=uuid4(), text=question)))
         evidence = Evidence(self.search)
         projector = QuestionProjector()
         try:
@@ -144,27 +147,15 @@ class QuestionService:
                     if isinstance(event, AgentRunResultEvent):
                         # 引用只从本轮命中集还原，在输出校验成功之前不签发可播放引用。
                         output = event.result.output
-                        if isinstance(output, str):
-                            answer = AnswerItem(
-                                id=projector.answer_id, text=output, status="completed"
-                            )
-                        else:
-                            paragraphs = [
-                                AnswerParagraph(
-                                    text=p.text,
-                                    citations=[
-                                        evidence.hits[n - 1] for n in dict.fromkeys(p.sources)
-                                    ],
-                                )
-                                for p in output.paragraphs
-                            ]
-                            answer = AnswerItem(
-                                id=projector.answer_id,
-                                text="\n\n".join(p.text for p in paragraphs),
-                                paragraphs=paragraphs,
-                                status="completed",
-                            )
-                        yield frame(QAItemUpdated(item=answer))
+                        text = (
+                            output
+                            if isinstance(output, str)
+                            else "\n\n".join(p.linked_text() for p in output.paragraphs)
+                        )
+                        answer = AgentMessageItem(
+                            id=projector.answer_id, text=text, status="completed"
+                        )
+                        yield frame(ItemUpdated(item=answer))
                     else:
                         for update in projector.project(event):
                             yield frame(update)

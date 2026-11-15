@@ -9,6 +9,7 @@ import { Button } from "@/shared/ui/button";
 import { Modal, PageHeader, Panel, inputClass } from "@/shared/ui/primitives";
 
 import { timestamp } from "@/shared/lib/time";
+import type { PlayableSegment } from "./cited-answer";
 import { QuestionPanel } from "./question-panel";
 
 function captionTime(ms: number) {
@@ -20,7 +21,7 @@ function captionTime(ms: number) {
   );
 }
 
-function clipCaptions(hit: SegmentHit) {
+function clipCaptions(hit: PlayableSegment) {
   const text = hit.transcript
     .replace(/\s+/g, " ")
     .replaceAll("&", "&amp;")
@@ -62,7 +63,7 @@ function ClipPlayer({
   autoPlay,
   close,
 }: {
-  hit: SegmentHit;
+  hit: PlayableSegment;
   autoPlay: boolean;
   close: () => void;
 }) {
@@ -191,7 +192,7 @@ function SegmentSearch({ select }: { select: (hit: SegmentHit) => void }) {
 export default function LiveSearch() {
   const [params] = useSearchParams();
   const asking = params.get("mode") === "qa";
-  const [selected, select] = useState<SegmentHit | null>(null);
+  const [selected, select] = useState<PlayableSegment | null>(null);
   return (
     <div className="space-y-5">
       <PageHeader

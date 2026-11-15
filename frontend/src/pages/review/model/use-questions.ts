@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
+import type { Turn } from "@/shared/api/generated";
 import * as qaApi from "@/entities/qa";
 import { errorMessage } from "@/shared/lib/file";
 import { sessionChangeKey } from "@/shared/lib/session";
 
-export type QuestionEntry = Pick<qaApi.QuestionTurn, "status" | "items" | "error"> & {
+export type QuestionEntry = Pick<Turn, "status" | "items" | "error"> & {
   key: string;
 };
 

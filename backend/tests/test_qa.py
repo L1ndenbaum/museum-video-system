@@ -12,17 +12,13 @@ from starlette.applications import Starlette
 from starlette.routing import Route
 
 from museum.modules.analysis.contracts import SearchSegmentsResponse, SegmentHit
-from museum.modules.qa.contracts import (
-    AnswerItem,
-    AskQuestionRequest,
-    QAItem,
-    QAStreamEvent,
-    QATurn,
-)
+from museum.modules.qa.contracts import AskQuestionRequest
 from museum.modules.qa.routes import ask
 from museum.modules.qa.service import QuestionService, build_agent
-from museum.shared.agent.events import TurnFailed
+from museum.shared.agent.events import TurnEvent, TurnFailed
+from museum.shared.agent.items import AgentMessageItem
 from museum.shared.agent.session import Session
+from museum.shared.agent.turn import Turn
 from museum.shared.http.contracts import AppError
 
 
@@ -42,7 +38,7 @@ def read_events(service):
     response = asyncio.run(ask(AskQuestionRequest(question="介绍了什么？"), service))
     with TestClient(Starlette(routes=[Route("/", lambda _request: response)])) as client:
         frames = re.findall(r"^data: (.+)$", client.get("/").text, re.MULTILINE)
-    return list(map(QAStreamEvent.model_validate_json, frames))
+    return list(map(TurnEvent.model_validate_json, frames))
 
 
 def test_retry_replaces_draft_and_publishes_only_verified_citations():
@@ -70,14 +66,13 @@ def test_retry_replaces_draft_and_publishes_only_verified_citations():
     deltas = list(filter(lambda e: e.type == "item_delta", events))
     assert list(map(lambda e: e.text, deltas)) == ["无效", "草稿", "失蜡", "法"]
     reset = events[events.index(deltas[1]) + 1]
-    assert reset.item == AnswerItem(id=events[-2].item.id, status="draft", text="")
+    assert reset.item == AgentMessageItem(id=events[-2].item.id, status="draft", text="")
     search_item = events[3].item
     assert search_item.arguments == {"query": "青铜器"}
     assert len(json.loads(search_item.result_text)) == 2
     final = events[-2].item
     assert final.status == "completed"
-    assert final.paragraphs[0].citations == [hit]
-    assert final.paragraphs[0].text == "失蜡法"
+    assert final.text == "失蜡法 [片段 2](#source-2)"
     assert events[-1].type == "turn_completed"
     assert list(map(lambda f: f.sequence, frames)) == list(range(1, len(frames) + 1))
     search.assert_awaited_once()
@@ -98,8 +93,8 @@ def test_insufficient_evidence_is_a_completed_empty_answer():
             ("answer_question", '{"paragraphs":', "[]}"),
         )
     )
-    assert frames[-2].event.item == AnswerItem(
-        id=frames[-2].event.item.id, status="completed", text="", paragraphs=[]
+    assert frames[-2].event.item == AgentMessageItem(
+        id=frames[-2].event.item.id, status="completed", text=""
     )
     assert frames[-1].event.type == "turn_completed"
 
@@ -157,7 +152,9 @@ def test_plain_answer_streams_without_search_or_citations():
     assert (thought.kind, thought.text, thought.status) == ("reasoning", "甲", "draft")
     assert (events[3].item_id, events[3].text) == (thought.id, "乙")
     assert events[4].item == thought.model_copy(update={"text": "甲乙", "status": "completed"})
-    assert events[-2].item == AnswerItem(id=events[-2].item.id, status="completed", text="直接回答")
+    assert events[-2].item == AgentMessageItem(
+        id=events[-2].item.id, status="completed", text="直接回答"
+    )
     search.assert_not_awaited()
 
 
@@ -194,18 +191,15 @@ def test_turn_round_trip_preserves_model_tool_results_and_only_selected_citation
     assert search.await_count == 2
     updates = filter(lambda e: e.type == "item_updated", map(lambda f: f.event, frames))
     snapshots = dict(map(lambda update: (update.item.id, update.item), updates))
-    turn = QATurn(
+    turn = Turn(
         id=frames[0].turn_id,
         session_id=frames[0].event.turn.session_id,
         status="completed",
         items=list(snapshots.values()),
     )
-    restored = QATurn.model_validate_json(turn.model_dump_json())
-    session = Session[QAItem](id=restored.session_id, turns=[restored])
-    assert (
-        Session[QAItem].model_validate_json(session.model_dump_json()).turns[0].items
-        == restored.items
-    )
+    restored = Turn.model_validate_json(turn.model_dump_json())
+    session = Session(id=restored.session_id, turns=[restored])
+    assert Session.model_validate_json(session.model_dump_json()).turns[0].items == restored.items
     question, initial, revised, repeat_initial, repeat_revised, answer = restored.items
     assert (question.kind, question.text) == ("user_message", "介绍了什么？")
     assert (initial.arguments, revised.arguments) == ({"query": "青铜器"}, {"query": "铸造"})
@@ -224,8 +218,8 @@ def test_turn_round_trip_preserves_model_tool_results_and_only_selected_citation
     candidates = json.loads(revised.result_text)
     cited, uncited = candidates
     assert (cited["source"], uncited["source"], uncited["segment_id"]) == (2, 1, str(first.id))
-    assert answer.paragraphs[0].citations == [second]
-    reference = answer.paragraphs[0].citations[0]
+    assert answer.text == "工艺 [片段 2](#source-2)"
+    reference = second
     assert (cited["segment_id"], cited["start_ms"], cited["end_ms"]) == (
         str(reference.id),
         reference.start_ms,
@@ -262,7 +256,7 @@ def test_model_can_search_and_return_plain_text():
     assert len(thoughts) == 2
     assert thoughts[0].event.item.id != thoughts[1].event.item.id
     search.assert_awaited_once()
-    assert frames[-2].event.item == AnswerItem(
+    assert frames[-2].event.item == AgentMessageItem(
         id=frames[-2].event.item.id, status="completed", text="还可以换个词试试。"
     )
 
@@ -281,5 +275,4 @@ def test_paragraphs_may_omit_sources_without_lookup():
     )
     search.assert_not_awaited()
     assert frames[-2].event.item.text == "整理后的回答"
-    assert frames[-2].event.item.paragraphs[0].citations == []
     assert frames[-1].event.type == "turn_completed"

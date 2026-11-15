@@ -1,52 +1,14 @@
 import type { SseMessage } from "@stellarmesh/sdk";
-import type {
-  AgentError,
-  AgentReasoningItem,
-  ItemDelta,
-  ToolCallItem,
-  TurnCompleted,
-  TurnFailed,
-  UserMessageItem,
-} from "@/shared/api/generated";
+import type { Turn, TurnEvent } from "@/shared/api/generated";
 
-type StreamItem =
-  | UserMessageItem
-  | { id: string; kind: "agent_message"; status: "draft" | "completed"; text: string }
-  | AgentReasoningItem
-  | ToolCallItem;
-
-type Snapshot = {
-  version: 3;
-  id: string;
-  session_id: string;
-  items: StreamItem[];
-  status: string;
-  error?: AgentError | null;
-};
-
-type Frame<Turn extends Snapshot> = {
-  version: number;
-  turn_id: string;
-  sequence: number;
-  event:
-    | { type: "turn_started"; turn: Turn }
-    | { type: "item_updated"; item: Turn["items"][number] }
-    | ItemDelta
-    | TurnCompleted
-    | TurnFailed;
-};
-
-export async function* readTurn<Turn extends Snapshot>(
-  stream: AsyncIterable<SseMessage>,
-  decode: (data: string) => Frame<Turn>,
-): AsyncGenerator<Turn> {
+export async function* readTurn(stream: AsyncIterable<SseMessage>): AsyncGenerator<Turn> {
   let turn: Turn | undefined;
   let sequence = 0;
   for await (const frame of stream) {
     if (frame.event !== "turn_event") continue;
-    const { version, turn_id, sequence: next, event } = decode(frame.data);
+    const { version, turn_id, sequence: next, event } = JSON.parse(frame.data) as TurnEvent;
     if (
-      version !== 3 ||
+      version !== 4 ||
       !turn_id ||
       (turn && turn.id !== turn_id) ||
       !Number.isSafeInteger(next) ||

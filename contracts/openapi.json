@@ -66,6 +66,95 @@
         "title": "AgentError",
         "type": "object"
       },
+      "AgentEvent": {
+        "discriminator": {
+          "mapping": {
+            "item_delta": "#/components/schemas/ItemDelta",
+            "item_updated": "#/components/schemas/ItemUpdated",
+            "turn_completed": "#/components/schemas/TurnCompleted",
+            "turn_failed": "#/components/schemas/TurnFailed",
+            "turn_started": "#/components/schemas/TurnStarted"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/TurnStarted"
+          },
+          {
+            "$ref": "#/components/schemas/ItemUpdated"
+          },
+          {
+            "$ref": "#/components/schemas/ItemDelta"
+          },
+          {
+            "$ref": "#/components/schemas/TurnCompleted"
+          },
+          {
+            "$ref": "#/components/schemas/TurnFailed"
+          }
+        ]
+      },
+      "AgentItem": {
+        "discriminator": {
+          "mapping": {
+            "agent_message": "#/components/schemas/AgentMessageItem",
+            "reasoning": "#/components/schemas/AgentReasoningItem",
+            "tool_call": "#/components/schemas/ToolCallItem",
+            "user_message": "#/components/schemas/UserMessageItem"
+          },
+          "propertyName": "kind"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/UserMessageItem"
+          },
+          {
+            "$ref": "#/components/schemas/AgentMessageItem"
+          },
+          {
+            "$ref": "#/components/schemas/AgentReasoningItem"
+          },
+          {
+            "$ref": "#/components/schemas/ToolCallItem"
+          }
+        ]
+      },
+      "AgentMessageItem": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "agent_message",
+            "default": "agent_message",
+            "title": "Kind",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "completed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "text"
+        ],
+        "title": "AgentMessageItem",
+        "type": "object"
+      },
       "AgentReasoningItem": {
         "additionalProperties": false,
         "properties": {
@@ -99,77 +188,6 @@
           "text"
         ],
         "title": "AgentReasoningItem",
-        "type": "object"
-      },
-      "AnswerItem": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "kind": {
-            "const": "agent_message",
-            "default": "agent_message",
-            "title": "Kind",
-            "type": "string"
-          },
-          "paragraphs": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/AnswerParagraph"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Paragraphs"
-          },
-          "status": {
-            "enum": [
-              "draft",
-              "completed"
-            ],
-            "title": "Status",
-            "type": "string"
-          },
-          "text": {
-            "title": "Text",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "status",
-          "text"
-        ],
-        "title": "AnswerItem",
-        "type": "object"
-      },
-      "AnswerParagraph": {
-        "additionalProperties": false,
-        "properties": {
-          "citations": {
-            "items": {
-              "$ref": "#/components/schemas/SegmentHit"
-            },
-            "title": "Citations",
-            "type": "array"
-          },
-          "text": {
-            "title": "Text",
-            "type": "string"
-          }
-        },
-        "required": [
-          "text",
-          "citations"
-        ],
-        "title": "AnswerParagraph",
         "type": "object"
       },
       "ApiEnvelope_AccountInfo_": {
@@ -545,6 +563,25 @@
         "title": "ItemDelta",
         "type": "object"
       },
+      "ItemUpdated": {
+        "additionalProperties": false,
+        "properties": {
+          "item": {
+            "$ref": "#/components/schemas/AgentItem"
+          },
+          "type": {
+            "const": "item_updated",
+            "default": "item_updated",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item"
+        ],
+        "title": "ItemUpdated",
+        "type": "object"
+      },
       "JsonValue": {},
       "LibraryVideo": {
         "additionalProperties": false,
@@ -805,186 +842,6 @@
           "segment_id"
         ],
         "title": "PlaySegmentRequest",
-        "type": "object"
-      },
-      "QAEvent": {
-        "discriminator": {
-          "mapping": {
-            "item_delta": "#/components/schemas/ItemDelta",
-            "item_updated": "#/components/schemas/QAItemUpdated",
-            "turn_completed": "#/components/schemas/TurnCompleted",
-            "turn_failed": "#/components/schemas/TurnFailed",
-            "turn_started": "#/components/schemas/QATurnStarted"
-          },
-          "propertyName": "type"
-        },
-        "oneOf": [
-          {
-            "$ref": "#/components/schemas/QATurnStarted"
-          },
-          {
-            "$ref": "#/components/schemas/QAItemUpdated"
-          },
-          {
-            "$ref": "#/components/schemas/ItemDelta"
-          },
-          {
-            "$ref": "#/components/schemas/TurnCompleted"
-          },
-          {
-            "$ref": "#/components/schemas/TurnFailed"
-          }
-        ]
-      },
-      "QAItem": {
-        "discriminator": {
-          "mapping": {
-            "agent_message": "#/components/schemas/AnswerItem",
-            "reasoning": "#/components/schemas/AgentReasoningItem",
-            "tool_call": "#/components/schemas/ToolCallItem",
-            "user_message": "#/components/schemas/UserMessageItem"
-          },
-          "propertyName": "kind"
-        },
-        "oneOf": [
-          {
-            "$ref": "#/components/schemas/UserMessageItem"
-          },
-          {
-            "$ref": "#/components/schemas/ToolCallItem"
-          },
-          {
-            "$ref": "#/components/schemas/AnswerItem"
-          },
-          {
-            "$ref": "#/components/schemas/AgentReasoningItem"
-          }
-        ]
-      },
-      "QAItemUpdated": {
-        "additionalProperties": false,
-        "properties": {
-          "item": {
-            "$ref": "#/components/schemas/QAItem"
-          },
-          "type": {
-            "const": "item_updated",
-            "default": "item_updated",
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "item"
-        ],
-        "title": "QAItemUpdated",
-        "type": "object"
-      },
-      "QAStreamEvent": {
-        "additionalProperties": false,
-        "properties": {
-          "event": {
-            "$ref": "#/components/schemas/QAEvent"
-          },
-          "sequence": {
-            "minimum": 1.0,
-            "title": "Sequence",
-            "type": "integer"
-          },
-          "turn_id": {
-            "format": "uuid",
-            "title": "Turn Id",
-            "type": "string"
-          },
-          "version": {
-            "const": 3,
-            "default": 3,
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "turn_id",
-          "sequence",
-          "event"
-        ],
-        "title": "QAStreamEvent",
-        "type": "object"
-      },
-      "QATurn": {
-        "additionalProperties": false,
-        "properties": {
-          "error": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/AgentError"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/QAItem"
-            },
-            "title": "Items",
-            "type": "array"
-          },
-          "session_id": {
-            "format": "uuid",
-            "title": "Session Id",
-            "type": "string"
-          },
-          "status": {
-            "enum": [
-              "running",
-              "completed",
-              "failed",
-              "interrupted",
-              "stopped"
-            ],
-            "title": "Status",
-            "type": "string"
-          },
-          "version": {
-            "const": 3,
-            "default": 3,
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "session_id",
-          "status",
-          "items"
-        ],
-        "title": "QATurn",
-        "type": "object"
-      },
-      "QATurnStarted": {
-        "additionalProperties": false,
-        "properties": {
-          "turn": {
-            "$ref": "#/components/schemas/QATurn"
-          },
-          "type": {
-            "const": "turn_started",
-            "default": "turn_started",
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "turn"
-        ],
-        "title": "QATurnStarted",
         "type": "object"
       },
       "SearchSegmentsRequest": {
@@ -1251,6 +1108,63 @@
         "title": "ToolCallItem",
         "type": "object"
       },
+      "Turn": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgentError"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AgentItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "running",
+              "completed",
+              "failed",
+              "interrupted",
+              "stopped"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "version": {
+            "const": 4,
+            "default": 4,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "session_id",
+          "status",
+          "items"
+        ],
+        "title": "Turn",
+        "type": "object"
+      },
       "TurnCompleted": {
         "additionalProperties": false,
         "properties": {
@@ -1262,6 +1176,37 @@
           }
         },
         "title": "TurnCompleted",
+        "type": "object"
+      },
+      "TurnEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "event": {
+            "$ref": "#/components/schemas/AgentEvent"
+          },
+          "sequence": {
+            "minimum": 1.0,
+            "title": "Sequence",
+            "type": "integer"
+          },
+          "turn_id": {
+            "format": "uuid",
+            "title": "Turn Id",
+            "type": "string"
+          },
+          "version": {
+            "const": 4,
+            "default": 4,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "turn_id",
+          "sequence",
+          "event"
+        ],
+        "title": "TurnEvent",
         "type": "object"
       },
       "TurnFailed": {
@@ -1287,6 +1232,25 @@
           "message"
         ],
         "title": "TurnFailed",
+        "type": "object"
+      },
+      "TurnStarted": {
+        "additionalProperties": false,
+        "properties": {
+          "turn": {
+            "$ref": "#/components/schemas/Turn"
+          },
+          "type": {
+            "const": "turn_started",
+            "default": "turn_started",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turn"
+        ],
+        "title": "TurnStarted",
         "type": "object"
       },
       "UserMessageItem": {
@@ -1984,11 +1948,11 @@
             "content": {
               "text/event-stream": {
                 "schema": {
-                  "$ref": "#/components/schemas/QAStreamEvent"
+                  "$ref": "#/components/schemas/TurnEvent"
                 }
               }
             },
-            "description": "每个 SSE data 字段为一个 QAStreamEvent，轮次终态后关闭"
+            "description": "每个 SSE data 字段为一个 TurnEvent，轮次终态后关闭"
           },
           "400": {
             "content": {

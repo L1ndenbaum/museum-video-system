@@ -1,15 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
-import type { QAEvent, QAStreamEvent } from "../src/shared/api/generated";
+import type { AgentEvent, TurnEvent } from "../src/shared/api/generated";
 
 const turnId = "87f83a08-aa65-48b3-8c20-587975161796";
 const answerId = "5ac3d106-0358-4a61-941e-efc49ede5199";
 const reasonId = "650edd9b-2e91-4999-9fc4-6932c87cc682";
 const question = "这段讲解介绍了什么？";
 
-function frame(sequence: number, event: QAEvent) {
-  const value: QAStreamEvent = {
+function frame(sequence: number, event: AgentEvent) {
+  const value: TurnEvent = {
     turn_id: turnId,
-    version: 3,
+    version: 4,
     sequence,
     event,
   };
@@ -20,7 +20,7 @@ const started =
   frame(1, {
     type: "turn_started",
     turn: {
-      version: 3,
+      version: 4,
       id: turnId,
       session_id: "8231eab2-571b-4268-9341-c42245378861",
       items: [],
@@ -74,7 +74,7 @@ test("序号跳跃时拒绝残缺的回答", async ({ page }) => {
 test("重试后的空回答替换原草稿，用户可继续独立提问", async ({ page }) => {
   const empty = frame(5, {
     type: "item_updated",
-    item: { kind: "agent_message", id: answerId, status: "completed", text: "", paragraphs: [] },
+    item: { kind: "agent_message", id: answerId, status: "completed", text: "" },
   });
   await openQuestion(
     page,
@@ -120,8 +120,8 @@ test("思考和正文独立更新，普通回答可以直接完成", async ({ pa
 
 test("检索步骤读取工具结果，点击引用按片段 ID 请求播放", async ({ page }) => {
   const hit = {
-    id: "57e25a6e-0939-4939-a13b-6509a8b91ab2",
-    video_id: "5486c4a8-deeb-4789-94be-ee95130cb44b",
+    segment_id: "57e25a6e-0939-4939-a13b-6509a8b91ab2",
+    source: 1,
     filename: "铸造.mp4",
     start_ms: 30000,
     end_ms: 46000,
@@ -143,7 +143,7 @@ test("检索步骤读取工具结果，点击引用按片段 ID 请求播放", a
     item: {
       ...tool,
       status: "completed",
-      result_text: JSON.stringify([{ source: 1, segment_id: hit.id }]),
+      result_text: JSON.stringify([hit]),
     },
   });
   const answer = frame(5, {
@@ -152,8 +152,7 @@ test("检索步骤读取工具结果，点击引用按片段 ID 请求播放", a
       id: answerId,
       kind: "agent_message",
       status: "completed",
-      text: "片中演示了蜡模。",
-      paragraphs: [{ text: "片中演示了蜡模。", citations: [hit] }],
+      text: "片中演示了蜡模。[片段 1](#source-1)",
     },
   });
   await page.route("**/api/v1/segments/playback", (route) =>
@@ -173,6 +172,6 @@ test("检索步骤读取工具结果，点击引用按片段 ID 请求播放", a
   await expect(page.getByText("制作蜡模", { exact: true })).toBeVisible();
   const playback = page.waitForRequest("**/api/v1/segments/playback");
   await page.getByRole("button", { name: "铸造.mp4 0:30 – 0:46" }).click();
-  expect((await playback).postDataJSON()).toEqual({ segment_id: hit.id });
+  expect((await playback).postDataJSON()).toEqual({ segment_id: hit.segment_id });
   await expect(page.getByRole("dialog")).toBeVisible();
 });

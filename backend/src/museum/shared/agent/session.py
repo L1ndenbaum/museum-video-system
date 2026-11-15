@@ -1,16 +1,15 @@
-from typing import Generic, Self
+from typing import Self
 from uuid import UUID
 
 from pydantic import model_validator
 
 from museum.shared.agent.base import ProtocolModel
-from museum.shared.agent.items import ItemT
 from museum.shared.agent.turn import Turn
 
 
-class Session(ProtocolModel, Generic[ItemT]):  # noqa: UP046 — Python 3.12 的类型参数默认值使用 TypeVar
+class Session(ProtocolModel):
     id: UUID
-    turns: list[Turn[ItemT]]
+    turns: list[Turn]
 
     @model_validator(mode="after")
     def check_turn_ownership(self) -> Self:

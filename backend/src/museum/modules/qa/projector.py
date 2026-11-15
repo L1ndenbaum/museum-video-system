@@ -18,10 +18,9 @@ from pydantic_ai.messages import (
 )
 from pydantic_core import from_json
 
-from museum.modules.qa.contracts import AnswerItem, QAEvent, QAItemUpdated
 from museum.shared.agent.base import AgentError
-from museum.shared.agent.events import ItemDelta
-from museum.shared.agent.items import AgentReasoningItem, ToolCallItem
+from museum.shared.agent.events import AgentEvent, ItemDelta, ItemUpdated
+from museum.shared.agent.items import AgentMessageItem, AgentReasoningItem, ToolCallItem
 
 
 def partial_text(part: ToolCallPart) -> str:
@@ -52,11 +51,11 @@ class QuestionProjector:
         self.answer: str | None = None
         self.streaming_text = False
 
-    def _draft(self, text: str) -> QAItemUpdated:
+    def _draft(self, text: str) -> ItemUpdated:
         self.answer = text
-        return QAItemUpdated(item=AnswerItem(id=self.answer_id, status="draft", text=text))
+        return ItemUpdated(item=AgentMessageItem(id=self.answer_id, status="draft", text=text))
 
-    def _structured(self, part: ToolCallPart, *, start: bool) -> Iterator[QAEvent]:
+    def _structured(self, part: ToolCallPart, *, start: bool) -> Iterator[AgentEvent]:
         if part.tool_name != "answer_question":
             return
         self.streaming_text = False
@@ -70,7 +69,7 @@ class QuestionProjector:
             self.answer = text
             yield ItemDelta(item_id=self.answer_id, text=text[len(previous) :])
 
-    def _thought(self, index: int, text: str, *, end: bool = False) -> Iterator[QAEvent]:
+    def _thought(self, index: int, text: str, *, end: bool = False) -> Iterator[AgentEvent]:
         if not text:
             return
         item = self.reasoning.get(index)
@@ -81,11 +80,11 @@ class QuestionProjector:
                 status="completed" if end else "draft",
             )
             self.reasoning[index] = item
-            yield QAItemUpdated(item=item)
+            yield ItemUpdated(item=item)
         else:
             yield ItemDelta(item_id=item.id, text=text)
 
-    def project(self, event: AgentStreamEvent) -> Iterator[QAEvent]:
+    def project(self, event: AgentStreamEvent) -> Iterator[AgentEvent]:
         if isinstance(event, PartStartEvent):
             if event.previous_part_kind is None:
                 self.streaming_text = False
@@ -134,12 +133,12 @@ class QuestionProjector:
                 status="running",
             )
             self.running_tools[event.tool_call_id] = tool
-            yield QAItemUpdated(item=tool)
+            yield ItemUpdated(item=tool)
         elif isinstance(event, FunctionToolResultEvent):
             finished = self.running_tools.pop(event.tool_call_id, None)
             if finished is not None:
                 ok = event.part.outcome == "success"
-                yield QAItemUpdated(
+                yield ItemUpdated(
                     item=finished.model_copy(
                         update={
                             "status": "completed" if ok else "failed",
@@ -154,8 +153,8 @@ class QuestionProjector:
         elif isinstance(event, OutputToolResultEvent) and event.part.retry:
             yield self._draft("")
 
-    def fail_tools(self, error: AgentError) -> Iterator[QAItemUpdated]:
+    def fail_tools(self, error: AgentError) -> Iterator[ItemUpdated]:
         # 执行异常可直接结束 Agent，此时框架不会再发送工具返回事件。
         for tool in self.running_tools.values():
-            yield QAItemUpdated(item=tool.model_copy(update={"status": "failed", "error": error}))
+            yield ItemUpdated(item=tool.model_copy(update={"status": "failed", "error": error}))
         self.running_tools.clear()

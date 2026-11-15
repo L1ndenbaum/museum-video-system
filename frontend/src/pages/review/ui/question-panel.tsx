@@ -5,14 +5,13 @@ import {
   ChevronDown,
   CircleAlert,
   LoaderCircle,
-  Play,
   RotateCcw,
   Search,
   Square,
 } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { SegmentHit, ToolCallItem } from "@/shared/api/generated";
-import { timestamp } from "@/shared/lib/time";
+import type { ToolCallItem } from "@/shared/api/generated";
+import { CitedAnswer, type PlayableSegment } from "./cited-answer";
 import { Button } from "@/shared/ui/button";
 import { useQuestions, type QuestionEntry } from "../model/use-questions";
 
@@ -78,7 +77,7 @@ function AnswerTurn({
   busy,
 }: {
   turn: QuestionEntry;
-  onPlay: (hit: SegmentHit) => void;
+  onPlay: (hit: PlayableSegment) => void;
   retry: (question: string) => void;
   busy: boolean;
 }) {
@@ -125,39 +124,15 @@ function AnswerTurn({
                 <BookOpenText aria-hidden="true" className="size-4" />
                 {item.status === "draft" ? "正在整理回答" : "馆藏回答"}
               </div>
-              {item.status === "completed" && item.paragraphs?.length === 0 && (
+              {item.status === "draft" ? (
+                <p className="whitespace-pre-wrap break-words text-sm leading-7">{item.text}</p>
+              ) : item.text ? (
+                <CitedAnswer text={item.text} items={turn.items} onPlay={onPlay} />
+              ) : (
                 <p className="text-sm text-muted-foreground">
                   现有视频片段不足以回答这个问题。可以换一个画面、展品或讲解细节再问。
                 </p>
               )}
-              {!item.paragraphs && (
-                <p className="whitespace-pre-wrap break-words text-sm leading-7">{item.text}</p>
-              )}
-              {item.paragraphs?.map((p, i) => (
-                <div key={i} className="space-y-2">
-                  <p className="whitespace-pre-wrap break-words text-sm leading-7">{p.text}</p>
-                  {item.status === "completed" && p.citations.length > 0 && (
-                    <ul aria-label="引用片段" className="flex flex-wrap gap-2">
-                      {p.citations.map((hit) => (
-                        <li key={hit.id} className="min-w-0 max-w-full">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="max-w-full gap-2 border-border text-primary"
-                            onClick={() => onPlay(hit)}
-                          >
-                            <Play aria-hidden="true" className="size-3.5" />
-                            <span className="truncate">{hit.filename}</span>
-                            <span className="shrink-0 tabular-nums">
-                              {timestamp(hit.start_ms)} – {timestamp(hit.end_ms)}
-                            </span>
-                          </Button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              ))}
             </div>
           );
         })}
@@ -178,7 +153,7 @@ function AnswerTurn({
   );
 }
 
-export function QuestionPanel({ onPlay }: { onPlay: (hit: SegmentHit) => void }) {
+export function QuestionPanel({ onPlay }: { onPlay: (hit: PlayableSegment) => void }) {
   const { entries, ask, stop, running } = useQuestions();
   const [question, setQuestion] = useState("");
   const list = useRef<HTMLElement>(null);

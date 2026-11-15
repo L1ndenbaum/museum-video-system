@@ -1,21 +1,21 @@
-from typing import Any, Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import Field
 
 from museum.shared.agent.base import ProtocolModel
-from museum.shared.agent.items import Item
+from museum.shared.agent.items import AgentItem
 from museum.shared.agent.turn import Turn
 
 
-class TurnStarted[T: Turn[Any]](ProtocolModel):
+class TurnStarted(ProtocolModel):
     type: Literal["turn_started"] = "turn_started"
-    turn: T
+    turn: Turn
 
 
-class ItemUpdated[T: Item](ProtocolModel):
+class ItemUpdated(ProtocolModel):
     type: Literal["item_updated"] = "item_updated"
-    item: T
+    item: AgentItem
 
 
 class ItemDelta(ProtocolModel):
@@ -34,8 +34,13 @@ class TurnFailed(ProtocolModel):
     message: str
 
 
-class TurnEvent[Event](ProtocolModel):
-    version: Literal[3] = 3
+type AgentEvent = Annotated[
+    TurnStarted | ItemUpdated | ItemDelta | TurnCompleted | TurnFailed, Field(discriminator="type")
+]
+
+
+class TurnEvent(ProtocolModel):
+    version: Literal[4] = 4
     turn_id: UUID
     sequence: int = Field(ge=1)
-    event: Event
+    event: AgentEvent
