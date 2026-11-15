@@ -121,7 +121,7 @@ test("思考和正文独立更新，普通回答可以直接完成", async ({ pa
 test("检索步骤读取工具结果，点击引用按片段 ID 请求播放", async ({ page }) => {
   const hit = {
     segment_id: "57e25a6e-0939-4939-a13b-6509a8b91ab2",
-    source: 1,
+    source: 2,
     filename: "铸造.mp4",
     start_ms: 30000,
     end_ms: 46000,
@@ -143,7 +143,15 @@ test("检索步骤读取工具结果，点击引用按片段 ID 请求播放", a
     item: {
       ...tool,
       status: "completed",
-      result_text: JSON.stringify([hit]),
+      result_text: JSON.stringify([
+        {
+          ...hit,
+          source: 1,
+          segment_id: "a94d71b9-8cec-40f5-af85-3da801bcee24",
+          filename: "未引用.mp4",
+        },
+        hit,
+      ]),
     },
   });
   const answer = frame(5, {
@@ -152,7 +160,7 @@ test("检索步骤读取工具结果，点击引用按片段 ID 请求播放", a
       id: answerId,
       kind: "agent_message",
       status: "completed",
-      text: "片中演示了蜡模。[片段 1](#source-1)",
+      text: "片中演示了蜡模。[制作蜡模](#source-2)",
     },
   });
   await page.route("**/api/v1/segments/playback", (route) =>
@@ -168,8 +176,9 @@ test("检索步骤读取工具结果，点击引用按片段 ID 请求播放", a
     page,
     started + searching + found + answer + frame(6, { type: "turn_completed" }),
   );
-  await page.getByRole("button", { name: "找到 1 个候选片段" }).click();
+  await page.getByRole("button", { name: "找到 2 个候选片段" }).click();
   await expect(page.getByText("制作蜡模", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /未引用.mp4/ })).toHaveCount(0);
   const playback = page.waitForRequest("**/api/v1/segments/playback");
   await page.getByRole("button", { name: "铸造.mp4 0:30 – 0:46" }).click();
   expect((await playback).postDataJSON()).toEqual({ segment_id: hit.segment_id });

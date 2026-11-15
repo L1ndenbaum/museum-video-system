@@ -22,14 +22,21 @@ from museum.shared.agent.turn import Turn
 from museum.shared.http.contracts import AppError
 
 
+def search_step(query):
+    return (
+        {0: DeltaToolCall(name="search_segments", json_args='{"query":')},
+        {0: DeltaToolCall(json_args=json.dumps(query, ensure_ascii=False) + "}")},
+    )
+
+
 def question_service(search, *answers, on_request=lambda messages: None):
-    steps = iter((("search_segments", '{"query":"青铜', '器"}'), *answers))
+    steps = iter((search_step("青铜器"), *answers))
 
     async def stream(messages, _info):
         on_request(messages)
-        name, start, end = next(steps)
-        yield {0: DeltaToolCall(name=name, json_args=start)}
-        yield {0: DeltaToolCall(json_args=end)}
+        start, end = next(steps)
+        yield start
+        yield end
 
     return QuestionService(build_agent(FunctionModel(stream_function=stream)), search)
 
@@ -58,15 +65,23 @@ def test_retry_replaces_draft_and_publishes_only_verified_citations():
     frames = read_events(
         question_service(
             search,
-            ("answer_question", '{"paragraphs":[{"text":"无效', '草稿","sources":[3]}]}'),
-            ("answer_question", '{"paragraphs":[{"text":"失蜡', '法","sources":[2,2]}]}'),
+            ("无效草稿", " [片段 3](#source-3)"),
+            ("失蜡法", " [片段 2](#source-2)"),
         )
     )
     events = list(map(lambda f: f.event, frames))
-    deltas = list(filter(lambda e: e.type == "item_delta", events))
-    assert list(map(lambda e: e.text, deltas)) == ["无效", "草稿", "失蜡", "法"]
-    reset = events[events.index(deltas[1]) + 1]
-    assert reset.item == AgentMessageItem(id=events[-2].item.id, status="draft", text="")
+    drafts = list(
+        filter(
+            lambda e: (
+                e.type == "item_updated"
+                and e.item.kind == "agent_message"
+                and e.item.status == "draft"
+            ),
+            events,
+        )
+    )
+    assert list(map(lambda e: e.item.text, drafts)) == ["无效草稿", "", "失蜡法"]
+    assert drafts[0].item.id == drafts[-1].item.id == events[-2].item.id
     search_item = events[3].item
     assert search_item.arguments == {"query": "青铜器"}
     assert len(json.loads(search_item.result_text)) == 2
@@ -79,23 +94,21 @@ def test_retry_replaces_draft_and_publishes_only_verified_citations():
 
 
 def test_exhausted_citation_retry_ends_with_failure():
-    answer = ("answer_question", '{"paragraphs":[{"text":"无依据",', '"sources":[1]}]}')
+    answer = ("无依据", " [片段 1](#source-1)")
     frames = read_events(
         question_service(AsyncMock(return_value=SearchSegmentsResponse(items=[])), answer, answer)
     )
     assert frames[-1].event == TurnFailed(code="QA_UNAVAILABLE", message="暂时无法生成回答，请重试")
 
 
-def test_insufficient_evidence_is_a_completed_empty_answer():
+def test_answer_after_empty_lookup_can_explain_missing_evidence_without_links():
     frames = read_events(
         question_service(
             AsyncMock(return_value=SearchSegmentsResponse(items=[])),
-            ("answer_question", '{"paragraphs":', "[]}"),
+            ("馆藏中", "未找到这段讲解。"),
         )
     )
-    assert frames[-2].event.item == AgentMessageItem(
-        id=frames[-2].event.item.id, status="completed", text=""
-    )
+    assert frames[-2].event.item.text == "馆藏中未找到这段讲解。"
     assert frames[-1].event.type == "turn_completed"
 
 
@@ -181,10 +194,10 @@ def test_turn_round_trip_preserves_model_tool_results_and_only_selected_citation
     frames = read_events(
         question_service(
             search,
-            ("search_segments", '{"query":', '"铸造"}'),
-            ("search_segments", '{"query":', '"青铜器"}'),
-            ("search_segments", '{"query":', '"铸造"}'),
-            ("answer_question", '{"paragraphs":[{"text":"工艺",', '"sources":[2]}]}'),
+            search_step("铸造"),
+            search_step("青铜器"),
+            search_step("铸造"),
+            ("工艺", " [片段 2](#source-2)"),
             on_request=requests.append,
         )
     )
@@ -259,20 +272,3 @@ def test_model_can_search_and_return_plain_text():
     assert frames[-2].event.item == AgentMessageItem(
         id=frames[-2].event.item.id, status="completed", text="还可以换个词试试。"
     )
-
-
-def test_paragraphs_may_omit_sources_without_lookup():
-    async def respond(_messages, _info):
-        yield {
-            0: DeltaToolCall(
-                name="answer_question", json_args='{"paragraphs":[{"text":"整理后的回答"}]}'
-            )
-        }
-
-    search = AsyncMock()
-    frames = read_events(
-        QuestionService(build_agent(FunctionModel(stream_function=respond)), search)
-    )
-    search.assert_not_awaited()
-    assert frames[-2].event.item.text == "整理后的回答"
-    assert frames[-1].event.type == "turn_completed"

@@ -1,11 +1,11 @@
 from collections.abc import Iterator
 from uuid import uuid4
 
+from pydantic_ai import AgentRunResultEvent
 from pydantic_ai.messages import (
     AgentStreamEvent,
     FunctionToolCallEvent,
     FunctionToolResultEvent,
-    OutputToolResultEvent,
     PartDeltaEvent,
     PartEndEvent,
     PartStartEvent,
@@ -13,61 +13,24 @@ from pydantic_ai.messages import (
     TextPartDelta,
     ThinkingPart,
     ThinkingPartDelta,
-    ToolCallPart,
-    ToolCallPartDelta,
 )
-from pydantic_core import from_json
 
 from museum.shared.agent.base import AgentError
 from museum.shared.agent.events import AgentEvent, ItemDelta, ItemUpdated
 from museum.shared.agent.items import AgentMessageItem, AgentReasoningItem, ToolCallItem
 
 
-def partial_text(part: ToolCallPart) -> str:
-    args = part.args
-    if isinstance(args, str):
-        try:
-            args = from_json(args, allow_partial="trailing-strings")
-        except ValueError:
-            return ""
-    if not isinstance(args, dict) or not isinstance(args.get("paragraphs"), list):
-        return ""
-    texts = []
-    for paragraph in args["paragraphs"]:
-        if not isinstance(paragraph, dict) or not isinstance(paragraph.get("text"), str):
-            break
-        texts.append(paragraph["text"])
-    return "\n\n".join(texts)
-
-
-class QuestionProjector:
-    """投影问答正文、思考文本与实际执行的工具，输出校验重试只影响回答草稿。"""
+class PydanticAIProjector:
+    """将文本输出 Agent 的运行事件投影为共享 Item。每次运行使用独立实例。"""
 
     def __init__(self) -> None:
         self.running_tools: dict[str, ToolCallItem] = {}
         self.answer_id = uuid4()
         self.reasoning: dict[int, AgentReasoningItem] = {}
-        self.calls: dict[int, ToolCallPart] = {}
-        self.answer: str | None = None
         self.streaming_text = False
 
     def _draft(self, text: str) -> ItemUpdated:
-        self.answer = text
         return ItemUpdated(item=AgentMessageItem(id=self.answer_id, status="draft", text=text))
-
-    def _structured(self, part: ToolCallPart, *, start: bool) -> Iterator[AgentEvent]:
-        if part.tool_name != "answer_question":
-            return
-        self.streaming_text = False
-        text = partial_text(part)
-        if start or self.answer is None:
-            yield self._draft("")
-        previous = self.answer or ""
-        if not text.startswith(previous):
-            yield self._draft(text)
-        elif text != previous:
-            self.answer = text
-            yield ItemDelta(item_id=self.answer_id, text=text[len(previous) :])
 
     def _thought(self, index: int, text: str, *, end: bool = False) -> Iterator[AgentEvent]:
         if not text:
@@ -84,11 +47,18 @@ class QuestionProjector:
         else:
             yield ItemDelta(item_id=item.id, text=text)
 
-    def project(self, event: AgentStreamEvent) -> Iterator[AgentEvent]:
-        if isinstance(event, PartStartEvent):
-            if event.previous_part_kind is None:
+    def project(self, event: AgentStreamEvent | AgentRunResultEvent[str]) -> Iterator[AgentEvent]:
+        if isinstance(event, AgentRunResultEvent):
+            yield ItemUpdated(
+                item=AgentMessageItem(
+                    id=self.answer_id, status="completed", text=event.result.output
+                )
+            )
+        elif isinstance(event, PartStartEvent):
+            # 工具或校验重试会开始新的模型响应，先撤下上一轮的临时正文。
+            if event.previous_part_kind is None and self.streaming_text:
                 self.streaming_text = False
-                self.calls.clear()
+                yield self._draft("")
             part = event.part
             if isinstance(part, ThinkingPart):
                 # index 是单次模型请求内的编号，工具调用后的新思考块使用新 ID。
@@ -98,32 +68,23 @@ class QuestionProjector:
                 if self.streaming_text:
                     separator = "" if event.previous_part_kind == "text" else "\n\n"
                     delta_text = separator + part.content
-                    self.answer = (self.answer or "") + delta_text
                     yield ItemDelta(item_id=self.answer_id, text=delta_text)
                 else:
                     self.streaming_text = True
                     yield self._draft(part.content)
-            elif isinstance(part, ToolCallPart):
-                self.calls[event.index] = part
-                yield from self._structured(part, start=True)
         elif isinstance(event, PartDeltaEvent):
             delta = event.delta
             if isinstance(delta, ThinkingPartDelta):
                 yield from self._thought(event.index, delta.content_delta or "")
             elif isinstance(delta, TextPartDelta) and delta.content_delta:
-                self.answer = (self.answer or "") + delta.content_delta
                 yield ItemDelta(item_id=self.answer_id, text=delta.content_delta)
-            elif isinstance(delta, ToolCallPartDelta) and (old := self.calls.get(event.index)):
-                updated = delta.apply(old)
-                if isinstance(updated, ToolCallPart):
-                    self.calls[event.index] = updated
-                    yield from self._structured(updated, start=old.tool_name != updated.tool_name)
         elif isinstance(event, PartEndEvent):
             if isinstance(event.part, ThinkingPart):
                 yield from self._thought(event.index, event.part.content, end=True)
                 self.reasoning.pop(event.index, None)
         elif isinstance(event, FunctionToolCallEvent) and event.args_valid:
-            if self.answer:
+            if self.streaming_text:
+                self.streaming_text = False
                 yield self._draft("")
             tool = ToolCallItem(
                 id=uuid4(),
@@ -150,8 +111,6 @@ class QuestionProjector:
                         }
                     )
                 )
-        elif isinstance(event, OutputToolResultEvent) and event.part.retry:
-            yield self._draft("")
 
     def fail_tools(self, error: AgentError) -> Iterator[ItemUpdated]:
         # 执行异常可直接结束 Agent，此时框架不会再发送工具返回事件。
