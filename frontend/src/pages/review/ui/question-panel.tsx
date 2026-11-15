@@ -11,7 +11,15 @@ import {
   Search,
   Square,
 } from "lucide-react";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+} from "react";
 import { Modal } from "@/shared/ui/primitives";
 import { errorMessage } from "@/shared/lib/file";
 import { SessionList } from "./session-list";
@@ -19,8 +27,17 @@ import type { ToolCallItem, Turn } from "@/shared/api/generated";
 import { Button } from "@/shared/ui/button";
 import { searchResults, type PlayableSegment } from "../model/search-results";
 import { useQuestions } from "../model/use-questions";
-import { CitedAnswer } from "./cited-answer";
 import { ClipButton } from "./clip-button";
+
+const Markdown = lazy(() => import("./message-markdown"));
+
+function MessageMarkdown(props: ComponentProps<typeof Markdown>) {
+  return (
+    <Suspense fallback={<p className="whitespace-pre-wrap break-words">{props.text}</p>}>
+      <Markdown {...props} />
+    </Suspense>
+  );
+}
 
 function SearchStep({
   item,
@@ -81,6 +98,23 @@ function SearchStep({
   );
 }
 
+function ModelReasoning({ text, streaming }: { text: string; streaming: boolean }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details
+      className="my-3 border-l border-border pl-4 text-xs text-muted-foreground"
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
+      <summary className="cursor-pointer">{streaming ? "正在思考" : "模型思考"}</summary>
+      {open && (
+        <div className="mt-2 leading-relaxed">
+          <MessageMarkdown text={text} streaming={streaming} />
+        </div>
+      )}
+    </details>
+  );
+}
+
 function AnswerTurn({
   turn,
   onPlay,
@@ -122,27 +156,23 @@ function AnswerTurn({
             );
           if (item.kind === "reasoning")
             return (
-              <details
-                className="my-3 border-l border-border pl-4 text-xs text-muted-foreground"
+              <ModelReasoning
                 key={item.id}
-              >
-                <summary className="cursor-pointer">
-                  {running && item.status === "draft" ? "正在思考" : "模型思考"}
-                </summary>
-                <p className="mt-2 whitespace-pre-wrap break-words leading-relaxed">{item.text}</p>
-              </details>
+                text={item.text}
+                streaming={running && item.status === "draft"}
+              />
             );
           if (item.status === "draft" && (!running || !item.text)) return null;
           return (
-            <div key={item.id} className="max-w-prose space-y-4">
+            <div key={item.id} className="min-w-0 max-w-prose space-y-4 text-sm leading-7">
               <div className="flex items-center gap-2 text-xs font-medium text-primary">
                 <BookOpenText aria-hidden="true" className="size-4" />
                 {item.status === "draft" ? "正在整理回答" : "馆藏回答"}
               </div>
               {item.status === "draft" ? (
-                <p className="whitespace-pre-wrap break-words text-sm leading-7">{item.text}</p>
+                <MessageMarkdown text={item.text} streaming />
               ) : item.text ? (
-                <CitedAnswer text={item.text} items={turn.items} onPlay={onPlay} />
+                <MessageMarkdown text={item.text} playback={{ items: turn.items, onPlay }} />
               ) : (
                 <p className="text-sm text-muted-foreground">
                   现有视频片段不足以回答这个问题。可以换一个画面、展品或讲解细节再问。

@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @import "remixicon/fonts/remixicon.css";
+@import "streamdown/styles.css";
+@source "../../../node_modules/streamdown/dist/*.js";
 @custom-variant dark (&:is(.dark *));
 @theme inline {
   --font-heading: var(--type-heading);

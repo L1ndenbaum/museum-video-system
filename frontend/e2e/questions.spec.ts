@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import type { AgentEvent, TurnEvent } from "../src/shared/api/generated";
+import type { AgentEvent, Turn, TurnEvent } from "../src/shared/api/generated";
 
 const turnId = "87f83a08-aa65-48b3-8c20-587975161796";
 const answerId = "5ac3d106-0358-4a61-941e-efc49ede5199";
@@ -118,14 +118,14 @@ test("思考和正文独立更新，普通回答可以直接完成", async ({ pa
   const more = frame(4, { type: "item_delta", item_id: reasonId, text: "问题" });
   const settled = frame(5, {
     type: "item_updated",
-    item: { id: reasonId, kind: "reasoning", text: "核对问题", status: "completed" },
+    item: { id: reasonId, kind: "reasoning", text: "核对**问题**", status: "completed" },
   });
   const plain = frame(6, {
     type: "item_updated",
     item: {
       id: answerId,
       kind: "agent_message",
-      text: "可以按画面、展品或讲解查找。",
+      text: "可以按**「画面、展品或讲解」**查找。",
       status: "completed",
     },
   });
@@ -133,10 +133,10 @@ test("思考和正文独立更新，普通回答可以直接完成", async ({ pa
     page,
     started + thought + more + settled + plain + frame(7, { type: "turn_completed" }),
   );
-  await expect(page.getByText("可以按画面、展品或讲解查找。")).toBeVisible();
+  await expect(page.getByRole("strong").filter({ hasText: "画面、展品或讲解" })).toBeVisible();
   await expect(page.getByRole("list", { name: "引用片段" })).toHaveCount(0);
   await page.getByText("模型思考", { exact: true }).click();
-  await expect(page.getByText("核对问题", { exact: true })).toBeVisible();
+  await expect(page.locator("details strong")).toHaveText("问题");
 });
 
 test("检索步骤读取工具结果，点击引用按片段 ID 请求播放", async ({ page }) => {
@@ -175,14 +175,16 @@ test("检索步骤读取工具结果，点击引用按片段 ID 请求播放", a
       ]),
     },
   });
+  const answerText = [
+    "### 片段说明",
+    "- **蜡模**见[制作蜡模](#source-2)。",
+    "代码里的引用示例：`[示例](#source-2)`。",
+    "[未知来源](#source-99) · [外部说明](https://example.org/) · ![展品配图](https://example.org/example.png)",
+    '<button type="button">原始 HTML</button>',
+  ].join("\n\n");
   const answer = frame(5, {
     type: "item_updated",
-    item: {
-      id: answerId,
-      kind: "agent_message",
-      status: "completed",
-      text: "片中演示了蜡模。[制作蜡模](#source-2)",
-    },
+    item: { id: answerId, kind: "agent_message", status: "completed", text: answerText },
   });
   await page.route("**/api/v1/segments/playback", (route) =>
     route.fulfill({
@@ -209,37 +211,38 @@ test("检索步骤读取工具结果，点击引用按片段 ID 请求播放", a
   await page.getByRole("button", { name: "找到 2 个候选片段" }).click();
   await expect(page.getByRole("button", { name: /未引用.mp4/ })).toHaveCount(0);
   const sessionId = new URL(page.url()).searchParams.get("session");
+  const turn: Turn = {
+    id: turnId,
+    session_id: sessionId!,
+    version: 4,
+    status: "running",
+    items: [
+      { id: "user-item", kind: "user_message", text: question },
+      { ...tool, status: "completed", result_text: JSON.stringify([hit]) },
+      { id: answerId, kind: "agent_message", status: "draft", text: answerText },
+    ],
+  };
   await page.route("**/api/v1/qa/sessions/history", (route) =>
     route.fulfill({
-      json: {
-        code: "SUCCESS",
-        message: "",
-        data: {
-          next_before: null,
-          turns: [
-            {
-              id: turnId,
-              session_id: sessionId,
-              version: 4,
-              status: "completed",
-              items: [
-                { id: "user-item", kind: "user_message", text: question },
-                { ...tool, status: "completed", result_text: JSON.stringify([hit]) },
-                {
-                  id: answerId,
-                  kind: "agent_message",
-                  status: "completed",
-                  text: "片中演示了蜡模。[制作蜡模](#source-2)",
-                },
-              ],
-            },
-          ],
-        },
-      },
+      json: { code: "SUCCESS", message: "", data: { next_before: null, turns: [turn] } },
     }),
   );
   await page.reload();
+  await expect(page.getByRole("heading", { name: "片段说明" })).toBeVisible();
+  await expect(page.getByText("正在整理回答")).toBeVisible();
+  await expect(page.getByRole("button", { name: /铸造.mp4/ })).toHaveCount(0);
+
+  turn.status = "completed";
+  turn.items[2] = { id: answerId, kind: "agent_message", status: "completed", text: answerText };
+  await page.reload();
   await expect(page.getByLabel("我的提问")).toHaveText(question);
+  await expect(page.getByRole("heading", { name: "片段说明" })).toBeVisible();
+  await expect(page.locator("article li strong")).toHaveText("蜡模");
+  await expect(page.locator("article code")).toHaveText("[示例](#source-2)");
+  await expect(page.getByRole("button", { name: "未知来源" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "外部说明" })).toHaveCount(0);
+  await expect(page.getByRole("img", { name: "展品配图" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "原始 HTML" })).toHaveCount(0);
   const playback = page.waitForRequest("**/api/v1/segments/playback");
   await page.getByRole("button", { name: "铸造.mp4 0:30 – 0:46" }).click();
   expect((await playback).postDataJSON()).toEqual({ segment_id: hit.segment_id });

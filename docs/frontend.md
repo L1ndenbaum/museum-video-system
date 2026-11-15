@@ -10,7 +10,7 @@
 | 首页 | `/` | 品牌与模块导航，入口明确区分正式工作台和交互演示 |
 | 概览 | `/workbench` | 真实视频总数、最近入库、各阶段开放状态 |
 | 媒资库 | `/workbench/assets` | 分片上传、暂停、失败重试、跨刷新续传、分页列表、当前页文件名筛选 |
-| AI 编目 | `/workbench/review` | 馆藏问答、按需检索、播放候选片段与回答引用 |
+| AI 编目 | `/workbench/review` | Markdown 流式问答、历史回放、按需检索与片段播放 |
 | 知识体系 | `/workbench/knowledge` | 知识域、知识点和数据集区域的空态 |
 | 知识图谱 | `/workbench/graph` | 图谱区域空态 |
 | 应用市场 | `/workbench/market` | 应用分类展示与未开放说明 |
