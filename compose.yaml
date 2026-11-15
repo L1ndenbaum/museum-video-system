@@ -101,7 +101,7 @@ services:
       dockerfile: backend/Dockerfile
     environment:
       <<: *analysis-env
-      MUSEUM_QA_MODEL: ${MUSEUM_QA_MODEL:-qwen-plus}
+      MUSEUM_QA_MODEL: ${MUSEUM_QA_MODEL:-qwen3.8-flash}
     restart: unless-stopped
     depends_on:
       migrate:
