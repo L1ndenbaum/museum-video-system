@@ -1,4 +1,4 @@
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from anyio import CapacityLimiter, to_thread
 from argon2 import PasswordHasher
@@ -39,15 +39,14 @@ class AccountService:
     async def register(self, body: AccountCredentials) -> AccountInfo:
         username = body.username.lower()
         encoded = await self.passwords.hash(body.password.get_secret_value())
-        account_id = uuid4()
         async with self.session.begin():
-            inserted = await self.session.scalar(
+            account_id = await self.session.scalar(
                 insert(Account)
-                .values(id=account_id, username=username, password_hash=encoded)
+                .values(username=username, password_hash=encoded)
                 .on_conflict_do_nothing(index_elements=[Account.username])
                 .returning(Account.id)
             )
-            if inserted is None:
+            if account_id is None:
                 raise AppError("USERNAME_TAKEN", "用户名已被使用", 409)
         return AccountInfo(id=account_id, username=username)
 

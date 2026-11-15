@@ -1,15 +1,15 @@
 import asyncio
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from dishka import Provider, Scope, make_async_container, provide
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import event, select
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from uuid6 import uuid7
 
 from museum.app import create_app
@@ -51,11 +51,18 @@ def api(tmp_path, monkeypatch) -> Iterator[tuple[TestClient, FakeStorage, Settin
         def object_storage(self) -> ObjectStorage:
             return storage
 
-    async def prepare() -> None:
-        async with open_engine(settings.database) as engine, engine.begin() as connection:
-            await connection.run_sync(Base.metadata.create_all)
+        @provide(scope=Scope.APP, override=True)
+        async def database_engine(self) -> AsyncIterator[AsyncEngine]:
+            async with open_engine(settings.database) as engine:
+                # SQLite 只用于隔离 HTTP 契约用例；生产路径使用 PostgreSQL 18 内置函数。
+                @event.listens_for(engine.sync_engine, "connect")
+                def register_uuidv7(connection, _record):
+                    connection.create_function("uuidv7", 0, lambda: uuid7().hex)
 
-    asyncio.run(prepare())
+                async with engine.begin() as connection:
+                    await connection.run_sync(Base.metadata.create_all)
+                yield engine
+
     container = make_async_container(
         SettingsProvider(),
         DatabaseProvider(),
@@ -81,7 +88,10 @@ def test_upload_confirm_and_retry(api):
     assert set(created.json()) == {"code", "message", "data"}
     assert created.json()["code"] == "SUCCESS"
     session = created.json()["data"]
-    assert session["upload_url"].startswith("http://storage.test/")
+    assert UUID(session["video_id"]).version == 7
+    assert session["upload_url"].startswith(
+        f"http://storage.test/museum-media/videos/{session['video_id']}/source?"
+    )
     body = {"video_id": session["video_id"]}
     assert client.post("/api/v1/videos/list", json={}).json()["data"]["total"] == 0
     missing = client.post("/api/v1/uploads/complete", json=body)
@@ -229,7 +239,10 @@ def test_multipart_recovers_merge_after_lost_storage_response(api):
         "size_bytes": 42,
     }
     start = client.post("/api/v1/uploads/multipart/start", json=declaration, headers=headers)
-    body = {"video_id": start.json()["data"]["video_id"]}
+    video_id = start.json()["data"]["video_id"]
+    assert UUID(video_id).version == 7
+    storage.begin.assert_awaited_once_with(f"videos/multipart/{video_id}/source", "video/mp4")
+    body = {"video_id": video_id}
     uncertain = client.post("/api/v1/uploads/multipart/complete", json=body, headers=headers)
     assert uncertain.status_code == 503
     assert client.post("/api/v1/videos/list", json={}).json()["data"]["total"] == 0
@@ -240,6 +253,8 @@ def test_multipart_recovers_merge_after_lost_storage_response(api):
         == "queued"
     )
     assert client.post("/api/v1/videos/list", json={}).json()["data"]["total"] == 1
+    resumed = client.post("/api/v1/uploads/multipart/start", json=declaration, headers=headers)
+    assert resumed.json()["data"]["video_id"] == video_id
     storage.merge.assert_awaited_once()
 
 

@@ -1,5 +1,4 @@
 from datetime import UTC, datetime
-from uuid import uuid4
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,7 +16,7 @@ from museum.modules.videos.contracts import (
     ListVideosResponse,
     VideoResponse,
 )
-from museum.modules.videos.models import Video
+from museum.modules.videos.models import Video, allocate_video_id
 from museum.shared.http.contracts import AppError
 from museum.shared.storage.errors import ObjectNotFoundError
 from museum.shared.storage.s3 import ObjectStorage
@@ -34,7 +33,7 @@ class VideoService:
             raise AppError("UPLOAD_TOO_LARGE", "视频超过当前上传大小上限", 413)
         now = datetime.now(UTC)
         video = Video(
-            id=uuid4(),
+            id=await allocate_video_id(self.session),
             filename=request.filename,
             content_type=request.content_type,
             size_bytes=request.size_bytes,

@@ -1,6 +1,6 @@
 from datetime import UTC, datetime, timedelta
 from typing import Literal
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
@@ -15,7 +15,7 @@ from museum.modules.videos.contracts import (
     StartMultipartRequest,
     VideoResponse,
 )
-from museum.modules.videos.models import Video
+from museum.modules.videos.models import Video, allocate_video_id
 from museum.shared.http.contracts import AppError
 from museum.shared.storage.errors import InvalidPartsError, ObjectNotFoundError
 from museum.shared.storage.parts import StoredPart
@@ -54,7 +54,6 @@ class MultipartService:
         if body.size_bytes > self.config.max_bytes:
             raise AppError("UPLOAD_TOO_LARGE", "视频超过当前上传大小上限", 413)
         now = datetime.now(UTC)
-        video_id = uuid4()
         async with self.session.begin():
             # 与账号删除互斥，多个上传可同时持有该账号的 KEY SHARE 锁。
             account = await self.session.scalar(
@@ -64,6 +63,7 @@ class MultipartService:
             )
             if account is None:
                 raise AppError("ACCOUNT_NOT_FOUND", "账号不存在，请重新登录", 401)
+            video_id = await allocate_video_id(self.session)
             # 唯一约束串行化同一账号的创建重试，响应丢失时仍能找回同一对象键。
             await self.session.execute(
                 insert(Video)

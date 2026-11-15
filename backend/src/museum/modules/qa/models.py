@@ -13,7 +13,9 @@ json_type = JSON().with_variant(JSONB(), "postgresql")
 class Conversation(Base):
     __tablename__ = "museum_sessions"
 
-    id: Mapped[UUID] = mapped_column(primary_key=True, comment="问答会话 UUIDv7")
+    id: Mapped[UUID] = mapped_column(
+        primary_key=True, server_default=text("uuidv7()"), comment="问答会话 UUIDv7"
+    )
     account_id: Mapped[UUID] = mapped_column(comment="拥有该会话的登录账号标识")
     title: Mapped[str] = mapped_column(String(80), comment="会话列表的展示标题")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), comment="首次提问时间")

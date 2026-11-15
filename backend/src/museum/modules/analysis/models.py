@@ -12,6 +12,7 @@ from sqlalchemy import (
     UniqueConstraint,
     and_,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -28,7 +29,9 @@ class AnalysisJob(Base):
         Index("ix_analysis_claim", "status", "available_at"),
     )
 
-    id: Mapped[UUID] = mapped_column(primary_key=True, comment="分析任务标识")
+    id: Mapped[UUID] = mapped_column(
+        primary_key=True, server_default=text("uuidv7()"), comment="分析任务标识"
+    )
     video_id: Mapped[UUID] = mapped_column(comment="待分析的视频标识")
     source_version: Mapped[str] = mapped_column(String(255), comment="该任务读取的原片版本")
     pipeline: Mapped[str] = mapped_column(String(64), comment="分析流程版本")
@@ -55,7 +58,9 @@ class Segment(Base):
     __tablename__ = "museum_video_segments"
     __table_args__ = (UniqueConstraint("job_id", "start_ms"),)
 
-    id: Mapped[UUID] = mapped_column(primary_key=True, comment="可检索片段标识")
+    id: Mapped[UUID] = mapped_column(
+        primary_key=True, server_default=text("uuidv7()"), comment="可检索片段标识"
+    )
     job_id: Mapped[UUID] = mapped_column(comment="生成片段的分析任务标识")
     start_ms: Mapped[int] = mapped_column(comment="片段起点，距视频开头的毫秒数")
     end_ms: Mapped[int] = mapped_column(comment="片段终点，距视频开头的毫秒数")

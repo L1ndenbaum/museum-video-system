@@ -171,7 +171,6 @@ class QuestionHistory:
                 await expire(db, session_id)
             else:
                 session = Conversation(
-                    id=uuid7(),
                     account_id=owner,
                     title=request.question[:80],
                     created_at=now,

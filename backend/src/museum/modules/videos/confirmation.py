@@ -1,5 +1,4 @@
 from datetime import UTC, datetime
-from uuid import uuid4
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -19,6 +18,4 @@ def confirm_uploaded(session: AsyncSession, video: Video, obj: ObjectInfo) -> No
     video.object_version = obj.version
     video.status = "uploaded"
     video.uploaded_at = datetime.now(UTC)
-    session.add(
-        AnalysisJob(id=uuid4(), video_id=video.id, source_version=obj.version, pipeline=PIPELINE)
-    )
+    session.add(AnalysisJob(video_id=video.id, source_version=obj.version, pipeline=PIPELINE))

@@ -4,7 +4,6 @@ import signal
 from contextlib import suppress
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from uuid import uuid4
 
 from sqlalchemy import select
 
@@ -84,23 +83,22 @@ class Analyzer:
             sound = await media.read_audio(preview, start, end) if audio else b""
             transcript = await self.models.transcribe(sound) if sound else ""
             caption = await self.models.caption(images, transcript)
-            segment_id = uuid4()
             summary, category, tags = caption.summary, caption.category, caption.tags
             # 单独提交转写和编目。向量调用失败后，重试不重复计费已完成的理解阶段。
             async with self.jobs.locked(claim) as (session, _):
-                session.add(
-                    Segment(
-                        id=segment_id,
-                        job_id=claim.id,
-                        start_ms=start,
-                        end_ms=end,
-                        frame_times_ms=times,
-                        summary=summary,
-                        category=category,
-                        tags=tags,
-                        transcript=transcript,
-                    )
+                new_segment = Segment(
+                    job_id=claim.id,
+                    start_ms=start,
+                    end_ms=end,
+                    frame_times_ms=times,
+                    summary=summary,
+                    category=category,
+                    tags=tags,
+                    transcript=transcript,
                 )
+                session.add(new_segment)
+                await session.flush()
+                segment_id = new_segment.id
         vector = await self.embedding.embed(
             "\n".join([summary, category, *tags, transcript]), images
         )

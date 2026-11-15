@@ -1,7 +1,8 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import BigInteger, DateTime, String, UniqueConstraint
+from sqlalchemy import BigInteger, DateTime, String, UniqueConstraint, Uuid, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
 from museum.shared.db.db import Base
@@ -34,3 +35,9 @@ class Video(Base):
     uploaded_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), comment="原片确认入库时间"
     )
+
+
+async def allocate_video_id(session: AsyncSession) -> UUID:
+    # 上传对象键包含视频主键，签名和入库必须共用同一个预分配值。
+    result = await session.execute(select(func.uuidv7(type_=Uuid())))
+    return result.scalar_one()
