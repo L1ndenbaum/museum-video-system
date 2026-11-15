@@ -6,7 +6,7 @@
 ## 当前能力
 
 - Python **3.12**、FastAPI、Dishka；SQLAlchemy 异步 ORM、asyncpg、PostgreSQL，Alembic 管理迁移。
-- Go 业务网关使用公开发布的 `stellarmesh-sdk/sdk/go/gateway v0.5.1`。
+- Go 业务网关使用公开发布的 `stellarmesh-sdk/sdk/go/gateway v0.6.0`。
 - React **19**、Vite、Tailwind CSS **4**、shadcn/ui、TanStack Query；HTTP 使用 `@stellarmesh/sdk@0.3.1`。
 - RustFS **1.0.5** 私有存储桶、预签名分片直传、断点续传、合并校验与版本固定。
 - 对象操作使用 PyPI `stellarmesh-objectstorage==0.1.0`，日志使用 `stellarmesh-logging==0.5.1`。
