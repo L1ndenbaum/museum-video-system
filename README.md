@@ -14,7 +14,7 @@
 
 ## 本地启动
 
-需要 Docker Engine 与 Docker Compose。本地浏览器从前端 Caddy 的 18080 端口访问页面和同源 API。对象上传从 18081 直接进入业务网关，Vite 开发代理使用网关的 18000 端口。三个端口均只绑定回环地址。
+需要 Docker Engine 与 Docker Compose。本地浏览器从前端 Caddy 的 18080 端口访问页面和同源 API。对象上传从 18081 直接进入业务网关，Vite 开发代理使用网关的 18000 端口。本地发布端口均绑定回环地址。
 
 ```sh
 cp .env.local.example .env.local
@@ -30,6 +30,7 @@ docker compose --env-file .env.local up -d --build --wait
 - API 文档：<http://localhost:18080/api/docs>
 - OpenAPI：<http://localhost:18080/api/openapi.json>
 - 网关就绪检查：<http://localhost:18000/health/ready>
+- DBX 选择 PostgreSQL，连接 `127.0.0.1:15432`，数据库名、用户名和密码使用 `.env.local` 中的 `POSTGRES_DB`、`POSTGRES_USER` 和 `POSTGRES_PASSWORD`。可用 `POSTGRES_HOST_PORT` 覆盖本地端口。
 
 首次启动会创建 PostgreSQL 表和私有存储桶，配置版本控制与准确的 CORS origin。
 无需构建代理时，`BUILD_HTTP_PROXY` 和 `BUILD_HTTPS_PROXY` 可留空或省略。使用宿主代理时，两项均可填 `http://host.docker.internal:9090`。构建使用 Docker 默认网络，代理需监听 Docker 网桥可达的地址。

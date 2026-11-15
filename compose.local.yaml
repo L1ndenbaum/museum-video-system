@@ -1,4 +1,8 @@
 services:
+  postgres:
+    ports:
+      - '127.0.0.1:${POSTGRES_HOST_PORT:-15432}:5432'
+
   frontend:
     volumes:
       - ./frontend/Caddyfile.local:/etc/caddy/Caddyfile:ro
