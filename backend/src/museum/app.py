@@ -2,15 +2,14 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from dishka import AsyncContainer, make_async_container
+from dishka import AsyncContainer
 from dishka.integrations.fastapi import setup_dishka
 from fastapi import FastAPI
 
 from museum.api.health import router as health_router
 from museum.api.router import router as api_router
-from museum.providers import AppProvider, SettingsProvider
+from museum.providers import create_container
 from museum.shared.config.settings import Settings
-from museum.shared.db.db import DatabaseProvider
 from museum.shared.http.handlers import install_error_handlers
 from museum.shared.storage.s3 import ObjectStorage
 
@@ -21,9 +20,7 @@ def create_app(
     settings: Settings | None = None, container: AsyncContainer | None = None
 ) -> FastAPI:
     settings = settings or Settings()
-    container = container or make_async_container(
-        SettingsProvider(), DatabaseProvider(), AppProvider(), context={Settings: settings}
-    )
+    container = container or create_container(settings)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:

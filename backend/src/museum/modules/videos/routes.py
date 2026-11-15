@@ -1,5 +1,5 @@
 from dishka.integrations.fastapi import DishkaRoute, FromDishka
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
 from museum.modules.videos.contracts import (
@@ -55,7 +55,10 @@ async def complete_upload(
     operation_id="listVideos",
     response_model=ApiEnvelope[ListVideosResponse],
 )
-async def list_videos(body: ListVideosRequest, service: FromDishka[VideoService]) -> JSONResponse:
+async def list_videos(
+    body: ListVideosRequest, request: Request, service: FromDishka[VideoService]
+) -> JSONResponse:
     return success_response(
-        await service.list_videos(body), response_model=ApiEnvelope[ListVideosResponse]
+        await service.list_videos(body, request.headers.get("X-User-ID")),
+        response_model=ApiEnvelope[ListVideosResponse],
     )

@@ -3,6 +3,7 @@ from typing import Literal
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from museum.modules.analysis.config import AnalysisConfig
 from museum.modules.videos.config import UploadConfig
 from museum.shared.config.origin import HttpOrigin
 from museum.shared.db.config import DatabaseConfig
@@ -21,6 +22,7 @@ class Settings(BaseSettings):
     database: DatabaseConfig = Field(default_factory=DatabaseConfig)
     log: LoggingConfig = Field(default_factory=LoggingConfig)
     storage: StorageConfig = Field(default_factory=StorageConfig)
+    analysis: AnalysisConfig = Field(default_factory=AnalysisConfig)
     upload: UploadConfig = Field(default_factory=UploadConfig)
 
     @model_validator(mode="after")

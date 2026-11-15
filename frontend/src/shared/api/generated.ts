@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+  "/api/v1/analysis/retry": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Retry */
+    post: operations["retryAnalysis"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/auth/login": {
     parameters: {
       query?: never;
@@ -66,6 +83,40 @@ export interface paths {
     put?: never;
     /** Register */
     post: operations["registerAccount"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/segments/playback": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Playback */
+    post: operations["playSegment"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/segments/search": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Search */
+    post: operations["searchSegments"];
     delete?: never;
     options?: never;
     head?: never;
@@ -323,6 +374,34 @@ export interface components {
        */
       message: string;
     };
+    /** ApiEnvelope[SearchSegmentsResponse] */
+    ApiEnvelope_SearchSegmentsResponse_: {
+      /**
+       * Code
+       * @default SUCCESS
+       */
+      code: string;
+      data: components["schemas"]["SearchSegmentsResponse"];
+      /**
+       * Message
+       * @default 操作成功
+       */
+      message: string;
+    };
+    /** ApiEnvelope[SegmentPlayback] */
+    ApiEnvelope_SegmentPlayback_: {
+      /**
+       * Code
+       * @default SUCCESS
+       */
+      code: string;
+      data: components["schemas"]["SegmentPlayback"];
+      /**
+       * Message
+       * @default 操作成功
+       */
+      message: string;
+    };
     /** ApiEnvelope[SystemInfo] */
     ApiEnvelope_SystemInfo_: {
       /**
@@ -416,6 +495,45 @@ export interface components {
        */
       message: string;
     };
+    /** LibraryVideo */
+    LibraryVideo: {
+      /** Analysis Error */
+      analysis_error: string | null;
+      /**
+       * Analysis Status
+       * @enum {string}
+       */
+      analysis_status: "queued" | "running" | "ready" | "failed";
+      /** Can Retry */
+      can_retry: boolean;
+      /** Category */
+      category: string | null;
+      /** Content Type */
+      content_type: string;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /** Filename */
+      filename: string;
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Size Bytes */
+      size_bytes: number;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "uploading" | "uploaded";
+      /** Tags */
+      tags: string[];
+      /** Uploaded At */
+      uploaded_at: string | null;
+    };
     /** ListVideosRequest */
     ListVideosRequest: {
       /**
@@ -432,7 +550,7 @@ export interface components {
     /** ListVideosResponse */
     ListVideosResponse: {
       /** Items */
-      items: components["schemas"]["VideoResponse"][];
+      items: components["schemas"]["LibraryVideo"][];
       /** Total */
       total: number;
     };
@@ -481,6 +599,65 @@ export interface components {
       headers: {
         [key: string]: string;
       };
+      /** Url */
+      url: string;
+    };
+    /** PlaySegmentRequest */
+    PlaySegmentRequest: {
+      /**
+       * Segment Id
+       * Format: uuid
+       */
+      segment_id: string;
+    };
+    /** SearchSegmentsRequest */
+    SearchSegmentsRequest: {
+      /**
+       * Limit
+       * @default 12
+       */
+      limit: number;
+      /** Query */
+      query: string;
+    };
+    /** SearchSegmentsResponse */
+    SearchSegmentsResponse: {
+      /** Items */
+      items: components["schemas"]["SegmentHit"][];
+    };
+    /** SegmentHit */
+    SegmentHit: {
+      /** Category */
+      category: string;
+      /** End Ms */
+      end_ms: number;
+      /** Filename */
+      filename: string;
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Start Ms */
+      start_ms: number;
+      /** Summary */
+      summary: string;
+      /** Tags */
+      tags: string[];
+      /** Transcript */
+      transcript: string;
+      /**
+       * Video Id
+       * Format: uuid
+       */
+      video_id: string;
+    };
+    /** SegmentPlayback */
+    SegmentPlayback: {
+      /** End Ms */
+      end_ms: number;
+      /** Start Ms */
+      start_ms: number;
       /** Url */
       url: string;
     };
@@ -569,22 +746,136 @@ export type ApiEnvelope_ListVideosResponse_ =
 export type ApiEnvelope_MultipartSession_ = components["schemas"]["ApiEnvelope_MultipartSession_"];
 export type ApiEnvelope_NoneType_ = components["schemas"]["ApiEnvelope_NoneType_"];
 export type ApiEnvelope_PartTicket_ = components["schemas"]["ApiEnvelope_PartTicket_"];
+export type ApiEnvelope_SearchSegmentsResponse_ =
+  components["schemas"]["ApiEnvelope_SearchSegmentsResponse_"];
+export type ApiEnvelope_SegmentPlayback_ = components["schemas"]["ApiEnvelope_SegmentPlayback_"];
 export type ApiEnvelope_SystemInfo_ = components["schemas"]["ApiEnvelope_SystemInfo_"];
 export type ApiEnvelope_VideoResponse_ = components["schemas"]["ApiEnvelope_VideoResponse_"];
 export type CompleteUploadRequest = components["schemas"]["CompleteUploadRequest"];
 export type CreateUploadRequest = components["schemas"]["CreateUploadRequest"];
 export type CreateUploadResponse = components["schemas"]["CreateUploadResponse"];
 export type ErrorEnvelope = components["schemas"]["ErrorEnvelope"];
+export type LibraryVideo = components["schemas"]["LibraryVideo"];
 export type ListVideosRequest = components["schemas"]["ListVideosRequest"];
 export type ListVideosResponse = components["schemas"]["ListVideosResponse"];
 export type MultipartPartRequest = components["schemas"]["MultipartPartRequest"];
 export type MultipartSession = components["schemas"]["MultipartSession"];
 export type PartTicket = components["schemas"]["PartTicket"];
+export type PlaySegmentRequest = components["schemas"]["PlaySegmentRequest"];
+export type SearchSegmentsRequest = components["schemas"]["SearchSegmentsRequest"];
+export type SearchSegmentsResponse = components["schemas"]["SearchSegmentsResponse"];
+export type SegmentHit = components["schemas"]["SegmentHit"];
+export type SegmentPlayback = components["schemas"]["SegmentPlayback"];
 export type StartMultipartRequest = components["schemas"]["StartMultipartRequest"];
 export type SystemInfo = components["schemas"]["SystemInfo"];
 export type VideoResponse = components["schemas"]["VideoResponse"];
 export type $defs = Record<string, never>;
 export interface operations {
+  retryAnalysis: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CompleteUploadRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiEnvelope_NoneType_"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Request Entity Too Large */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
   login: {
     parameters: {
       query?: never;
@@ -912,6 +1203,216 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["ApiEnvelope_AccountInfo_"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Request Entity Too Large */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  playSegment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PlaySegmentRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiEnvelope_SegmentPlayback_"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Request Entity Too Large */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  searchSegments: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SearchSegmentsRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiEnvelope_SearchSegmentsResponse_"];
         };
       };
       /** @description Bad Request */

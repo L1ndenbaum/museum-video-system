@@ -7,6 +7,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from museum.modules.videos.config import UploadConfig
+from museum.modules.videos.confirmation import confirm_uploaded
 from museum.modules.videos.contracts import (
     MultipartSession,
     PartTicket,
@@ -17,7 +18,7 @@ from museum.modules.videos.models import Video
 from museum.shared.http.contracts import AppError
 from museum.shared.storage.errors import InvalidPartsError, ObjectNotFoundError
 from museum.shared.storage.parts import StoredPart
-from museum.shared.storage.s3 import ObjectInfo, ObjectStorage
+from museum.shared.storage.s3 import ObjectStorage
 
 PART_SIZE = 8 * 1024**2
 SESSION_LIFETIME = timedelta(days=7)
@@ -148,22 +149,13 @@ class MultipartService:
             key=lambda p: p.number,
         )
 
-    def _confirm(self, video: Video, obj: ObjectInfo) -> None:
-        if obj.size != video.size_bytes or obj.content_type != video.content_type:
-            raise AppError("UPLOAD_MISMATCH", "合并对象与声明的大小或类型不一致", 409)
-        if not obj.version or obj.version == "null":
-            raise AppError("STORAGE_VERSIONING_REQUIRED", "存储桶未启用版本控制", 503)
-        video.object_version = obj.version
-        video.uploaded_at = datetime.now(UTC)
-        video.status = "uploaded"
-
     async def _recover_merged(self, video: Video) -> None:
         # key 由服务端唯一分配，且只签发 UploadPart，没有覆写成品的单次 PUT 授权。
         try:
             obj = await self.storage.inspect(video.object_key)
         except ObjectNotFoundError as exc:
             raise AppError("UPLOAD_GONE", "分片会话已失效，请重新开始", 409) from exc
-        self._confirm(video, obj)
+        confirm_uploaded(self.session, video, obj)
 
     async def complete(self, owner: UUID, video_id: UUID) -> VideoResponse:
         async with self.session.begin():
@@ -199,6 +191,6 @@ class MultipartService:
                 except ObjectNotFoundError:
                     await self.storage.abort(video.object_key, video.multipart_id)
                 else:
-                    self._confirm(video, obj)
+                    confirm_uploaded(self.session, video, obj)
                     return
             video.status = "aborted"

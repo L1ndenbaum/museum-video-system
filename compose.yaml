@@ -9,9 +9,8 @@ x-build: &build
     HTTPS_PROXY: ${BUILD_HTTPS_PROXY:-}
 
 x-backend: &backend
-  build:
-    <<: *build
-    dockerfile: backend/Dockerfile
+  image: ${COMPOSE_PROJECT_NAME:?}-backend:local
+  pull_policy: never
   environment: &backend-env
     MUSEUM_ENVIRONMENT: ${MUSEUM_ENVIRONMENT:?}
     MUSEUM_LOG_FORMAT:
@@ -27,6 +26,11 @@ x-backend: &backend
     MUSEUM_UPLOAD_MAX_BYTES: ${MUSEUM_UPLOAD_MAX_BYTES:?}
     MUSEUM_UPLOAD_EXPIRY_SECONDS: ${MUSEUM_UPLOAD_EXPIRY_SECONDS:?}
 
+x-analysis-env: &analysis-env
+  <<: *backend-env
+  MUSEUM_ANALYSIS_API_KEY: ${MUSEUM_ANALYSIS_API_KEY:-}
+  MUSEUM_ANALYSIS_ENDPOINT: ${MUSEUM_ANALYSIS_ENDPOINT:-https://dashscope.aliyuncs.com}
+
 services:
   redis:
     image: redis:8.2-alpine
@@ -41,7 +45,9 @@ services:
       retries: 20
 
   postgres:
-    image: postgres:18-alpine
+    build:
+      <<: *build
+      dockerfile: deploy/postgres/Dockerfile
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?}
@@ -90,6 +96,10 @@ services:
 
   backend:
     <<: *backend
+    build:
+      <<: *build
+      dockerfile: backend/Dockerfile
+    environment: *analysis-env
     restart: unless-stopped
     depends_on:
       migrate:
@@ -101,6 +111,18 @@ services:
       interval: 15s
       timeout: 25s
       retries: 5
+
+  worker:
+    <<: *backend
+    environment: *analysis-env
+    init: true
+    restart: unless-stopped
+    command: [python, -m, museum.modules.analysis.worker]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      storage-init:
+        condition: service_completed_successfully
 
   gateway:
     build:

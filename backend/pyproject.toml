@@ -17,6 +17,8 @@ dependencies = [
   "stellarmesh-logging==0.5.1",
   "argon2-cffi>=23.1,<26",
   "anyio>=4,<5",
+  "pgvector>=0.4,<1",
+  "httpx>=0.28,<1",
 ]
 
 [dependency-groups]
@@ -26,7 +28,6 @@ dev = [
   "boto3-stubs[s3]>=1.40.46,<1.40.62",
   "types-aioboto3[s3]>=15.5,<16",
   "pytest>=8,<10",
-  "httpx>=0.28,<1",
   "aiosqlite>=0.21,<1",
 ]
 

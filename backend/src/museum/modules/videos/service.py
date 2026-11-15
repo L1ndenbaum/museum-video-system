@@ -4,11 +4,15 @@ from uuid import uuid4
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from museum.modules.analysis.catalog import video_labels
+from museum.modules.analysis.models import AnalysisJob, current_job
 from museum.modules.videos.config import UploadConfig
+from museum.modules.videos.confirmation import confirm_uploaded
 from museum.modules.videos.contracts import (
     CompleteUploadRequest,
     CreateUploadRequest,
     CreateUploadResponse,
+    LibraryVideo,
     ListVideosRequest,
     ListVideosResponse,
     VideoResponse,
@@ -70,26 +74,41 @@ class VideoService:
                 obj = await self.storage.inspect(video.object_key)
             except ObjectNotFoundError as exc:
                 raise AppError("UPLOAD_NOT_FOUND", "对象尚未上传完成", 409) from exc
-            if obj.size != video.size_bytes or obj.content_type != video.content_type:
-                raise AppError("UPLOAD_MISMATCH", "上传对象与声明的大小或类型不一致", 409)
-            if not obj.version or obj.version == "null":
-                raise AppError("STORAGE_VERSIONING_REQUIRED", "存储桶未启用版本控制", 503)
-            # 预签名 URL 到期前可以重放。保存 VersionId，后续处理和下载必须读取此版本。
-            video.object_version = obj.version
-            video.status = "uploaded"
-            video.uploaded_at = datetime.now(UTC)
+            confirm_uploaded(self.session, video, obj)
             return VideoResponse.model_validate(video)
 
-    async def list_videos(self, request: ListVideosRequest) -> ListVideosResponse:
-        query = select(Video).where(Video.status == "uploaded")
-        rows = await self.session.scalars(
+    async def list_videos(
+        self, request: ListVideosRequest, viewer: str | None
+    ) -> ListVideosResponse:
+        query = (
+            select(Video, AnalysisJob)
+            .join(AnalysisJob, current_job())
+            .where(Video.status == "uploaded")
+        )
+        result = await self.session.execute(
             query.order_by(Video.created_at.desc(), Video.id.desc())
             .limit(request.limit)
             .offset(request.offset)
+        )
+        rows = result.all()
+        labels = await video_labels(
+            self.session, [job.id for _, job in rows if job.status == "ready"]
         )
         total = await self.session.scalar(
             select(func.count()).select_from(Video).where(Video.status == "uploaded")
         )
         return ListVideosResponse(
-            items=[VideoResponse.model_validate(video) for video in rows], total=total or 0
+            items=[
+                LibraryVideo(
+                    **VideoResponse.model_validate(video).model_dump(),
+                    analysis_status=job.status,
+                    analysis_error=job.error,
+                    category=labels[job.id][0] if job.id in labels else None,
+                    tags=labels[job.id][1] if job.id in labels else [],
+                    can_retry=job.status == "failed"
+                    and (video.owner_id is None or str(video.owner_id) == viewer),
+                )
+                for video, job in rows
+            ],
+            total=total or 0,
         )

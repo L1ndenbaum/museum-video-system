@@ -2,6 +2,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime
+from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
 import aioboto3
@@ -42,6 +43,10 @@ class UploadTicket:
 
 
 class ObjectStorage(Protocol):
+    async def download(self, key: str, version: str, path: Path) -> None: ...
+    async def put_preview(self, key: str, path: Path) -> str: ...
+    async def playback_url(self, key: str, version: str) -> str: ...
+
     async def begin(self, key: str, content_type: str) -> str: ...
     async def sign_part(self, key: str, upload_id: str, number: int, ttl: int) -> UploadTicket: ...
     async def parts(self, key: str, upload_id: str) -> list[StoredPart]: ...
@@ -96,6 +101,27 @@ class S3Storage:
         self.client = client
         self.part_reader = part_reader
         self.bucket = bucket
+
+    async def download(self, key: str, version: str, path: Path) -> None:
+        try:
+            await self.client.download_file(key, path, version_id=version)
+        except StorageError as exc:
+            raise StorageUnavailableError from exc
+
+    async def put_preview(self, key: str, path: Path) -> str:
+        try:
+            result = await self.client.upload_file(key, path, content_type="video/mp4")
+        except StorageError as exc:
+            raise StorageUnavailableError from exc
+        if not result.version_id or result.version_id == "null":
+            raise StorageUnavailableError
+        return result.version_id
+
+    async def playback_url(self, key: str, version: str) -> str:
+        try:
+            return (await self.client.presign_get(key, version_id=version, expires_in=3600)).url
+        except StorageError as exc:
+            raise StorageUnavailableError from exc
 
     async def begin(self, key: str, content_type: str) -> str:
         try:

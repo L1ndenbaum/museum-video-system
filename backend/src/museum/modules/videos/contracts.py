@@ -4,6 +4,7 @@ from uuid import UUID
 
 from pydantic import ConfigDict, Field
 
+from museum.modules.analysis.contracts import AnalysisStatus
 from museum.shared.http.contracts import DTO
 
 VideoContentType = Literal[
@@ -46,8 +47,16 @@ class ListVideosRequest(DTO):
     offset: int = Field(default=0, ge=0)
 
 
+class LibraryVideo(VideoResponse):
+    analysis_status: AnalysisStatus
+    analysis_error: str | None
+    category: str | None
+    tags: list[str]
+    can_retry: bool
+
+
 class ListVideosResponse(DTO):
-    items: list[VideoResponse]
+    items: list[LibraryVideo]
     total: int
 
 

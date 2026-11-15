@@ -2,6 +2,7 @@ from dishka.integrations.fastapi import DishkaRoute, FromDishka
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
+from museum.modules.analysis.config import AnalysisConfig
 from museum.modules.videos.config import UploadConfig
 from museum.shared.http.contracts import DTO, ApiEnvelope
 from museum.shared.http.response import success_response
@@ -17,7 +18,10 @@ class SystemInfo(DTO):
 
 
 @router.post("/info", operation_id="systemInfo", response_model=ApiEnvelope[SystemInfo])
-async def system_info(config: FromDishka[UploadConfig]) -> JSONResponse:
+async def system_info(
+    config: FromDishka[UploadConfig], analysis: FromDishka[AnalysisConfig]
+) -> JSONResponse:
     return success_response(
-        SystemInfo(upload_max_bytes=config.max_bytes), response_model=ApiEnvelope[SystemInfo]
+        SystemInfo(upload_max_bytes=config.max_bytes, analysis_enabled=analysis.enabled),
+        response_model=ApiEnvelope[SystemInfo],
     )

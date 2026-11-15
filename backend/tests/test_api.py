@@ -212,5 +212,9 @@ def test_multipart_recovers_merge_after_lost_storage_response(api):
     assert client.post("/api/v1/videos/list", json={}).json()["data"]["total"] == 0
     recovered = client.post("/api/v1/uploads/multipart/complete", json=body, headers=headers)
     assert recovered.json()["data"]["status"] == "uploaded"
+    assert (
+        client.post("/api/v1/videos/list", json={}).json()["data"]["items"][0]["analysis_status"]
+        == "queued"
+    )
     assert client.post("/api/v1/videos/list", json={}).json()["data"]["total"] == 1
     storage.merge.assert_awaited_once()
