@@ -35,17 +35,17 @@ export default function TagPanel({ video, dimensions, recommended, onChange }: T
 
   return (
     <div className="space-y-4">
-      <div className="rounded-lg border border-foreground-950/10 bg-background-100/70 px-3.5 py-3">
+      <div className="rounded-lg border border-border bg-muted/70 px-3.5 py-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded-md bg-accent-500 text-background-50">
+            <span className="flex h-6 w-6 items-center justify-center rounded-md bg-notice text-background">
               <i aria-hidden="true" className="ri-price-tag-3-line text-xs leading-none" />
             </span>
-            <p className="text-[0.82rem] text-foreground-900">
+            <p className="text-[0.82rem] text-foreground">
               AI 从逐字稿里抽出{" "}
-              <span className="font-label text-foreground-950">{recommendedValues.length}</span>{" "}
-              个候选标签， 已采纳{" "}
-              <span className="font-label text-foreground-950">{adoptedCount}</span> 个
+              <span className="font-label text-foreground">{recommendedValues.length}</span>{" "}
+              个候选标签， 已采纳 <span className="font-label text-foreground">{adoptedCount}</span>{" "}
+              个
             </p>
           </div>
           <button
@@ -58,13 +58,13 @@ export default function TagPanel({ video, dimensions, recommended, onChange }: T
           </button>
         </div>
         <div className="mt-2.5 flex items-center gap-2">
-          <span className="h-1 flex-1 overflow-hidden rounded bg-background-300">
+          <span className="h-1 flex-1 overflow-hidden rounded bg-border">
             <span
-              className="block h-full rounded bg-accent-500 transition-all"
+              className="block h-full rounded bg-notice transition-all"
               style={{ width: `${coverage}%` }}
             />
           </span>
-          <span className="font-label text-[11px] text-foreground-500">{coverage}% 覆盖</span>
+          <span className="font-label text-[11px] text-muted-foreground">{coverage}% 覆盖</span>
         </div>
       </div>
 
@@ -72,29 +72,24 @@ export default function TagPanel({ video, dimensions, recommended, onChange }: T
         {dimensions.map((dimension) => {
           const picks = recommended[dimension.id] ?? [];
           return (
-            <section
-              key={dimension.id}
-              className="rounded-lg border border-foreground-950/10 p-3.5"
-            >
+            <section key={dimension.id} className="rounded-lg border border-border p-3.5">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <div className="flex items-baseline gap-2">
-                  <h3 className="font-heading text-[0.85rem] text-foreground-950">
-                    {dimension.name}
-                  </h3>
-                  <span className="font-label text-[11px] uppercase tracking-wider text-foreground-400">
+                  <h3 className="font-heading text-[0.85rem] text-foreground">{dimension.name}</h3>
+                  <span className="font-label text-[11px] uppercase tracking-wider text-muted-foreground">
                     {dimension.code}
                   </span>
                   {picks.length > 0 ? (
-                    <span className="whitespace-nowrap rounded border border-accent-300 bg-accent-50 px-1.5 py-0.5 text-[11px] text-accent-900">
+                    <span className="whitespace-nowrap rounded border border-notice/40 bg-notice/10 px-1.5 py-0.5 text-[11px] text-notice">
                       推荐 {picks.length}
                     </span>
                   ) : null}
                 </div>
-                <span className="font-label text-[11px] text-foreground-400">
+                <span className="font-label text-[11px] text-muted-foreground">
                   {dimension.values.filter((value) => selected.has(value)).length} 已选
                 </span>
               </div>
-              <p className="mt-1 text-[12px] leading-relaxed text-foreground-500">
+              <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">
                 {dimension.hint}
               </p>
               <div className="mt-2.5 flex flex-wrap gap-1.5">
@@ -108,10 +103,10 @@ export default function TagPanel({ video, dimensions, recommended, onChange }: T
                       onClick={() => toggle(value)}
                       className={`flex cursor-pointer items-center gap-1 whitespace-nowrap rounded border px-2.5 py-1 text-[12px] transition-colors ${
                         active
-                          ? "border-primary-500 bg-primary-600 text-background-50"
+                          ? "border-primary bg-primary text-primary-foreground"
                           : isPicked
-                            ? "border-accent-400 bg-accent-50 text-accent-900 hover:bg-accent-100"
-                            : "border-foreground-950/15 bg-background-50 text-foreground-600 hover:border-primary-300 hover:text-primary-700"
+                            ? "border-notice/40 bg-notice/10 text-notice hover:bg-notice/10"
+                            : "border-border bg-background text-muted-foreground hover:border-primary/35 hover:text-primary"
                       }`}
                     >
                       {isPicked && !active ? (
@@ -130,7 +125,7 @@ export default function TagPanel({ video, dimensions, recommended, onChange }: T
         })}
       </div>
 
-      <p className="rounded-lg bg-background-100 px-3 py-2.5 text-[12px] leading-relaxed text-foreground-500">
+      <p className="rounded-lg bg-muted px-3 py-2.5 text-[12px] leading-relaxed text-muted-foreground">
         标签只能从标准词表里选，避免同一个概念出现多种写法。跨系列聚合、知识点检索与数据集导出都依赖这一层的一致性。
       </p>
     </div>

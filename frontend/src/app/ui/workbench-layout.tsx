@@ -11,10 +11,10 @@ export function WorkbenchLayout({ username }: { username?: string }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const { mode, toast, dismissToast } = useWorkspace();
   return (
-    <div className="flex min-h-screen bg-background-100">
+    <div className="flex min-h-screen bg-muted">
       <a
         href="#workspace-main"
-        className="sr-only focus:not-sr-only focus:fixed focus:z-[100] focus:bg-background-50 focus:p-3"
+        className="sr-only focus:not-sr-only focus:fixed focus:z-[100] focus:bg-background focus:p-3"
       >
         跳转到页面内容
       </a>
@@ -23,7 +23,7 @@ export function WorkbenchLayout({ username }: { username?: string }) {
       </div>
       <Dialog.Root open={mobileOpen} onOpenChange={setMobileOpen}>
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-foreground-950/50" />
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-inverse/50" />
           <Dialog.Content
             {...focus}
             aria-describedby={undefined}
@@ -31,7 +31,7 @@ export function WorkbenchLayout({ username }: { username?: string }) {
           >
             <Dialog.Title className="sr-only">工作台导航</Dialog.Title>
             <Dialog.Close
-              className="absolute right-2 top-2 z-10 bg-foreground-950 p-1 text-white"
+              className="absolute right-2 top-2 z-10 bg-inverse p-1 text-inverse-foreground"
               aria-label="关闭菜单"
             >
               <i className="ri-close-line" aria-hidden="true" />
@@ -43,7 +43,7 @@ export function WorkbenchLayout({ username }: { username?: string }) {
       <div className="min-w-0 flex-1">
         <Topbar username={username} onOpenMenu={() => setMobileOpen(true)} />
         {mode === "demo" && (
-          <div className="sticky top-16 z-30 flex flex-wrap items-center justify-between gap-2 border-b border-accent-300 bg-accent-50 px-4 py-2 text-xs text-accent-900 md:px-6">
+          <div className="sticky top-16 z-30 flex flex-wrap items-center justify-between gap-2 border-b border-notice/40 bg-notice/10 px-4 py-2 text-xs text-notice md:px-6">
             <span>
               <strong>演示工作台</strong> · 全部为示例数据，修改仅在本次会话生效，刷新后重置。
             </span>
@@ -59,19 +59,19 @@ export function WorkbenchLayout({ username }: { username?: string }) {
         >
           <Outlet context={username} />
         </main>
-        <footer className="flex flex-wrap justify-between gap-2 border-t border-foreground-950/12 px-4 py-3 text-xs text-foreground-500 md:px-6">
+        <footer className="flex flex-wrap justify-between gap-2 border-t border-border px-4 py-3 text-xs text-muted-foreground md:px-6">
           <span>藏知 · 典藏知识中台</span>
           {mode === "demo" ? (
             <span>演示操作不上传文件、不调用模型、不写入业务数据库</span>
           ) : (
-            <a href="/demo/workbench" className="text-primary-700 underline underline-offset-4">
+            <a href="/demo/workbench" className="text-primary underline underline-offset-4">
               查看完整交互演示
             </a>
           )}
         </footer>
       </div>
       {toast && (
-        <output className="fixed inset-x-4 bottom-6 z-[80] mx-auto flex w-fit max-w-lg items-center gap-3 border border-foreground-950/20 bg-background-50 px-4 py-3 text-sm shadow-lg">
+        <output className="fixed inset-x-4 bottom-6 z-[80] mx-auto flex w-fit max-w-lg items-center gap-3 border border-border bg-background px-4 py-3 text-sm shadow-lg">
           <i
             aria-hidden="true"
             className={toast.tone === "error" ? "ri-error-warning-line" : "ri-information-line"}

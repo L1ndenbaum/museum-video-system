@@ -2,23 +2,23 @@ import type { AssetTier, VideoStatus } from "../model/types";
 export const statusMeta: Record<VideoStatus, { label: string; className: string; dot: string }> = {
   transcribing: {
     label: "转写中",
-    className: "border-secondary-200 bg-secondary-50 text-secondary-700",
-    dot: "bg-secondary-500",
+    className: "border-border bg-muted text-muted-foreground",
+    dot: "bg-muted-foreground",
   },
   pending: {
     label: "待审校",
-    className: "border-accent-300 bg-accent-50 text-accent-900",
-    dot: "bg-accent-500",
+    className: "border-notice/40 bg-notice/10 text-notice",
+    dot: "bg-notice",
   },
   reviewing: {
     label: "审校中",
-    className: "border-primary-300 bg-primary-50 text-primary-700",
-    dot: "bg-primary-500",
+    className: "border-primary/35 bg-primary/10 text-primary",
+    dot: "bg-primary",
   },
   published: {
     label: "已发布",
-    className: "border-background-300 bg-background-100 text-foreground-700",
-    dot: "bg-foreground-400",
+    className: "border-border bg-muted text-foreground",
+    dot: "bg-muted-foreground",
   },
 };
 
@@ -29,19 +29,19 @@ export const tierMeta: Record<
   research: {
     label: "馆藏研究级",
     short: "研究级",
-    className: "border-foreground-800 bg-foreground-900 text-background-50",
+    className: "border-foreground bg-inverse text-inverse-foreground",
     note: "未公开母带与修复过程，仅授权账号可访问",
   },
   public: {
     label: "对外传播级",
     short: "传播级",
-    className: "border-primary-200 bg-primary-50 text-primary-700",
+    className: "border-primary/35 bg-primary/10 text-primary",
     note: "成片与科普切片，可加水印对外分发",
   },
   commercial: {
     label: "商业授权级",
     short: "授权级",
-    className: "border-accent-300 bg-accent-100 text-accent-900",
+    className: "border-notice/40 bg-notice/10 text-notice",
     note: "可供文创与媒体付费调用，授权链路留痕",
   },
 };

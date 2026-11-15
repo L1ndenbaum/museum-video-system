@@ -221,7 +221,7 @@ function VideoFormModalForm({ open, editing, onClose, onSubmit }: VideoFormModal
               key={tag}
               type="button"
               onClick={() => appendTag(tag)}
-              className="cursor-pointer whitespace-nowrap rounded border border-foreground-950/15 bg-background-50 px-2 py-0.5 text-[11px] text-foreground-600 transition-colors hover:border-primary-300 hover:text-primary-700"
+              className="cursor-pointer whitespace-nowrap rounded border border-border bg-background px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:border-primary/35 hover:text-primary"
             >
               + {tag}
             </button>
@@ -229,7 +229,7 @@ function VideoFormModalForm({ open, editing, onClose, onSubmit }: VideoFormModal
         </div>
 
         {error ? (
-          <p className="rounded-lg border border-secondary-300 bg-secondary-50 px-3 py-2 text-xs text-secondary-700">
+          <p className="rounded-lg border border-border bg-muted px-3 py-2 text-xs text-muted-foreground">
             {error}
           </p>
         ) : null}

@@ -35,20 +35,20 @@ export default function AuthPage({ register = false }: { register?: boolean }) {
     if (!action.isPending) action.mutate();
   }
   return (
-    <main className="grid min-h-dvh bg-background-50 lg:grid-cols-[1fr_1.15fr]">
+    <main className="grid min-h-dvh bg-background lg:grid-cols-[1fr_1.15fr]">
       <section className="flex min-h-dvh flex-col px-6 py-6 sm:px-12 lg:px-16">
         <Link to="/" aria-label="藏知首页" className="w-fit">
           <BrandMark />
         </Link>
         <div className="mx-auto my-auto w-full max-w-sm py-12">
-          <h1 className="font-heading text-3xl text-foreground-950">
+          <h1 className="font-heading text-3xl text-foreground">
             {register ? "注册账号" : "登录工作台"}
           </h1>
-          <p className="mb-8 mt-3 text-sm text-foreground-600">
+          <p className="mb-8 mt-3 text-sm text-muted-foreground">
             {register ? "创建账号后，可登录藏知管理馆藏影像。" : "使用藏知账号进入馆藏影像工作台。"}
           </p>
           {!register && location.state?.registered && (
-            <output className="mb-5 block border-l-2 border-accent-500 pl-3 text-sm">
+            <output className="mb-5 block border-l-2 border-notice/40 pl-3 text-sm">
               账号已创建，请输入密码登录。
             </output>
           )}
@@ -69,7 +69,7 @@ export default function AuthPage({ register = false }: { register?: boolean }) {
                 onChange={(e) => setUsername(e.target.value)}
               />
               {register && (
-                <span className="mt-1 block text-xs text-foreground-500">
+                <span className="mt-1 block text-xs text-muted-foreground">
                   3–32 位字母、数字或下划线，忽略大小写。
                 </span>
               )}
@@ -94,16 +94,18 @@ export default function AuthPage({ register = false }: { register?: boolean }) {
                 <button
                   type="button"
                   aria-label={visible ? "隐藏密码" : "显示密码"}
-                  className="absolute inset-y-0 right-3 text-foreground-500"
+                  className="absolute inset-y-0 right-3 text-muted-foreground"
                   onClick={() => setVisible(!visible)}
                 >
                   {visible ? <EyeOff size={17} /> : <Eye size={17} />}
                 </button>
               </div>
-              {register && <p className="mt-1 text-xs text-foreground-500">使用 8–128 个字符。</p>}
+              {register && (
+                <p className="mt-1 text-xs text-muted-foreground">使用 8–128 个字符。</p>
+              )}
             </div>
             {action.isError && (
-              <p role="alert" className="text-sm text-primary-700">
+              <p role="alert" className="text-sm text-primary">
                 {errorMessage(action.error)}
               </p>
             )}
@@ -116,22 +118,22 @@ export default function AuthPage({ register = false }: { register?: boolean }) {
               <ArrowRight size={17} aria-hidden="true" />
             </button>
           </form>
-          <p className="mt-6 text-sm text-foreground-600">
+          <p className="mt-6 text-sm text-muted-foreground">
             {register ? "已有账号？" : "还没有账号？"}{" "}
             <Link
-              className="text-primary-700 underline underline-offset-4"
+              className="text-primary underline underline-offset-4"
               to={(register ? "/login" : "/register") + location.search}
             >
               {register ? "前往登录" : "注册账号"}
             </Link>
           </p>
         </div>
-        <Link className="inline-flex w-fit items-center gap-2 text-xs text-foreground-500" to="/">
+        <Link className="inline-flex w-fit items-center gap-2 text-xs text-muted-foreground" to="/">
           <ArrowLeft size={14} aria-hidden="true" />
           返回首页
         </Link>
       </section>
-      <div className="relative hidden bg-foreground-950 lg:block">
+      <div className="relative hidden bg-inverse lg:block">
         <img
           alt=""
           className="absolute inset-0 size-full object-cover"

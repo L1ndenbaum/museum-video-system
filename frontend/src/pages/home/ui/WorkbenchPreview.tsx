@@ -1,20 +1,20 @@
 export default function WorkbenchPreview() {
   return (
-    <div className="w-full overflow-hidden rounded border border-background-300 bg-background-50 shadow-[0_18px_50px_-32px_rgba(26,24,20,0.5)]">
-      <div className="flex items-center gap-2 border-b border-background-200 bg-background-100 px-4 py-2.5">
-        <span className="h-2 w-2 rounded-full bg-secondary-400" />
-        <span className="h-2 w-2 rounded-full bg-accent-400" />
-        <span className="h-2 w-2 rounded-full bg-primary-400" />
-        <p className="ml-2 font-label text-[11px] tracking-[0.16em] text-foreground-500">
+    <div className="w-full overflow-hidden rounded border border-border bg-background shadow-[0_18px_50px_-32px_rgba(26,24,20,0.5)]">
+      <div className="flex items-center gap-2 border-b border-border bg-muted px-4 py-2.5">
+        <span className="h-2 w-2 rounded-full bg-muted-foreground" />
+        <span className="h-2 w-2 rounded-full bg-notice" />
+        <span className="h-2 w-2 rounded-full bg-primary" />
+        <p className="ml-2 font-label text-[11px] tracking-[0.16em] text-muted-foreground">
           CANGZHI · WORKBENCH
         </p>
-        <span className="ml-auto rounded border border-background-300 bg-background-50 px-1.5 py-0.5 text-[10px] text-foreground-500">
+        <span className="ml-auto rounded border border-border bg-background px-1.5 py-0.5 text-[10px] text-muted-foreground">
           中国国家博物馆
         </span>
       </div>
 
       <div className="flex">
-        <div className="hidden w-[112px] shrink-0 flex-col gap-1 bg-foreground-950 px-2 py-3 sm:flex">
+        <div className="hidden w-[112px] shrink-0 flex-col gap-1 bg-inverse px-2 py-3 sm:flex">
           {[
             { label: "概览", icon: "ri-dashboard-line", active: false },
             { label: "媒资库", icon: "ri-film-line", active: false },
@@ -25,36 +25,38 @@ export default function WorkbenchPreview() {
             <div
               key={item.label}
               className={`flex items-center gap-1.5 rounded px-1.5 py-1.5 text-[10px] ${
-                item.active ? "bg-background-50/10 text-background-50" : "text-background-50/45"
+                item.active
+                  ? "bg-inverse-foreground/10 text-inverse-foreground"
+                  : "text-inverse-foreground/65"
               }`}
             >
               <i aria-hidden="true" className={`${item.icon} text-[11px] leading-none`} />
               <span className="whitespace-nowrap">{item.label}</span>
             </div>
           ))}
-          <div className="mt-auto rounded border border-background-50/10 p-1.5">
-            <p className="text-[8px] text-background-50/40">存储用量</p>
-            <div className="mt-1 h-1 overflow-hidden rounded-full bg-background-50/15">
-              <div className="h-full w-[54%] rounded-full bg-primary-400" />
+          <div className="mt-auto rounded border border-inverse-foreground/10 p-1.5">
+            <p className="text-[8px] text-inverse-foreground/65">存储用量</p>
+            <div className="mt-1 h-1 overflow-hidden rounded-full bg-inverse-foreground/15">
+              <div className="h-full w-[54%] rounded-full bg-primary" />
             </div>
           </div>
         </div>
 
-        <div className="min-w-0 flex-1 bg-background-100 p-3">
+        <div className="min-w-0 flex-1 bg-muted p-3">
           <div className="flex items-center justify-between">
             <div>
-              <p className="font-heading text-[13px] text-foreground-950">AI 编目工作台</p>
-              <p className="mt-0.5 text-[9px] text-foreground-500">
+              <p className="font-heading text-[13px] text-foreground">AI 编目工作台</p>
+              <p className="mt-0.5 text-[9px] text-muted-foreground">
                 第一讲｜爵、斝、盉：青铜酒器的礼制分野
               </p>
             </div>
-            <span className="rounded-full border border-accent-300 bg-accent-50 px-1.5 py-0.5 text-[9px] text-accent-900">
+            <span className="rounded-full border border-notice/40 bg-notice/10 px-1.5 py-0.5 text-[9px] text-notice">
               待审校
             </span>
           </div>
 
           <div className="mt-2.5 grid grid-cols-[1.15fr_1fr] gap-2">
-            <div className="overflow-hidden rounded-lg border border-background-300 bg-foreground-950">
+            <div className="overflow-hidden rounded-lg border border-border bg-inverse">
               <div className="relative">
                 <img
                   src="/images/prototype/a5150600156ba87e.jpg"
@@ -62,8 +64,8 @@ export default function WorkbenchPreview() {
                   title="藏知编目台视频画面预览"
                   className="h-[78px] w-full object-cover object-top opacity-90"
                 />
-                <span className="absolute inset-x-1.5 bottom-1.5 h-1 overflow-hidden rounded-full bg-background-50/25">
-                  <span className="block h-full w-[38%] rounded-full bg-accent-400" />
+                <span className="absolute inset-x-1.5 bottom-1.5 h-1 overflow-hidden rounded-full bg-inverse-foreground/25">
+                  <span className="block h-full w-[38%] rounded-full bg-notice" />
                 </span>
               </div>
               <div className="px-2 py-1.5">
@@ -73,8 +75,8 @@ export default function WorkbenchPreview() {
                       key={seg}
                       className={`rounded px-1 py-0.5 text-[8px] ${
                         index === 1
-                          ? "bg-accent-500/20 text-accent-200"
-                          : "bg-background-50/5 text-background-50/40"
+                          ? "bg-notice/20 text-inverse-foreground"
+                          : "bg-inverse-foreground/5 text-inverse-foreground/65"
                       }`}
                     >
                       {seg}
@@ -84,25 +86,22 @@ export default function WorkbenchPreview() {
               </div>
             </div>
 
-            <div className="overflow-hidden rounded-lg border border-background-300 bg-background-50">
-              <div className="border-b border-background-200 px-2 py-1.5">
-                <p className="text-[9px] text-foreground-500">逐字稿 · 10 段</p>
+            <div className="overflow-hidden rounded-lg border border-border bg-background">
+              <div className="border-b border-border px-2 py-1.5">
+                <p className="text-[9px] text-muted-foreground">逐字稿 · 10 段</p>
               </div>
-              <div className="divide-y divide-background-200">
+              <div className="divide-y divide-border">
                 {[
                   { time: "00:00:41", text: "盖沿饰一周饕贴纹，两侧出戟…", flag: true },
                   { time: "00:01:18", text: "商代晚期，这类器物多出土于…", flag: false },
                   { time: "00:02:55", text: "铸造时采用分范合铸，圈足内侧…", flag: false },
                 ].map((line) => (
-                  <div
-                    key={line.time}
-                    className={`px-2 py-1.5 ${line.flag ? "bg-accent-50/70" : ""}`}
-                  >
-                    <p className="font-label text-[8px] text-primary-700">{line.time}</p>
-                    <p className="mt-0.5 text-[8.5px] leading-relaxed text-foreground-700">
+                  <div key={line.time} className={`px-2 py-1.5 ${line.flag ? "bg-notice/10" : ""}`}>
+                    <p className="font-label text-[8px] text-primary">{line.time}</p>
+                    <p className="mt-0.5 text-[8.5px] leading-relaxed text-foreground">
                       {line.text}
                       {line.flag ? (
-                        <span className="ml-1 rounded bg-accent-100 px-1 text-[7.5px] text-accent-900">
+                        <span className="ml-1 rounded bg-notice/10 px-1 text-[7.5px] text-notice">
                           饕餮纹
                         </span>
                       ) : null}
@@ -113,13 +112,13 @@ export default function WorkbenchPreview() {
             </div>
           </div>
 
-          <div className="mt-2 flex items-center gap-1.5 rounded-lg border border-dashed border-background-300 bg-background-50 px-2 py-1.5">
+          <div className="mt-2 flex items-center gap-1.5 rounded-lg border border-dashed border-border bg-background px-2 py-1.5">
             <i
               aria-hidden="true"
-              className="ri-scissors-cut-line text-[10px] leading-none text-primary-700"
+              className="ri-scissors-cut-line text-[10px] leading-none text-primary"
             />
-            <p className="text-[8.5px] text-foreground-600">已选 3 段 · 可挂载到 1 个知识点</p>
-            <span className="ml-auto rounded bg-primary-600 px-1.5 py-0.5 text-[8px] text-background-50">
+            <p className="text-[8.5px] text-muted-foreground">已选 3 段 · 可挂载到 1 个知识点</p>
+            <span className="ml-auto rounded bg-primary px-1.5 py-0.5 text-[8px] text-primary-foreground">
               挂载知识点
             </span>
           </div>

@@ -61,41 +61,41 @@ export default function Topbar({
   };
 
   return (
-    <header className="sticky top-0 z-40 flex h-16 shrink-0 items-center gap-3 border-b border-foreground-950/12 bg-background-50/95 px-4 backdrop-blur md:px-6">
+    <header className="sticky top-0 z-40 flex h-16 shrink-0 items-center gap-3 border-b border-border bg-background/95 px-4 backdrop-blur md:px-6">
       <button
         type="button"
         onClick={onOpenMenu}
         aria-label="打开菜单"
-        className="flex h-9 w-9 cursor-pointer items-center justify-center rounded border border-foreground-950/12 text-foreground-700 lg:hidden"
+        className="flex h-9 w-9 cursor-pointer items-center justify-center rounded border border-border text-foreground lg:hidden"
       >
         <Menu aria-hidden="true" className="size-[18px]" />
       </button>
 
       <nav
         aria-label="面包屑"
-        className="hidden min-w-0 items-center gap-2 text-xs text-foreground-400 sm:flex"
+        className="hidden min-w-0 items-center gap-2 text-xs text-muted-foreground sm:flex"
       >
         <span className="whitespace-nowrap">中国国家博物馆</span>
         <ChevronRight aria-hidden="true" className="size-3.5" />
         <span className="whitespace-nowrap">藏知工作台</span>
         <ChevronRight aria-hidden="true" className="size-3.5" />
-        <span className="whitespace-nowrap text-foreground-800">{current}</span>
+        <span className="whitespace-nowrap text-foreground">{current}</span>
       </nav>
 
       <div className="ml-auto flex items-center gap-2 md:gap-3">
         {mode === "demo" ? (
-          <span className="whitespace-nowrap border border-accent-300 px-2 py-1 text-xs text-accent-900">
+          <span className="whitespace-nowrap border border-notice/40 px-2 py-1 text-xs text-notice">
             演示环境
           </span>
         ) : (
-          <a href="/demo/workbench" className="whitespace-nowrap text-xs text-primary-700">
+          <a href="/demo/workbench" className="whitespace-nowrap text-xs text-primary">
             交互演示 ↗
           </a>
         )}
         <form onSubmit={handleSearch} className="relative hidden md:block">
           <Search
             aria-hidden="true"
-            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-foreground-400"
+            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
           />
           <input
             type="search"
@@ -103,7 +103,7 @@ export default function Topbar({
             onChange={(event) => setKeyword(event.target.value)}
             placeholder={mode === "demo" ? "搜索当前页视频文件名" : "搜索视频片段"}
             aria-label="全局搜索"
-            className="h-9 w-56 rounded border border-foreground-950/12 bg-background-100/70 pl-9 pr-3 text-sm text-foreground-800 outline-none transition-colors placeholder:text-foreground-400 focus:border-primary-400 focus:bg-background-50 lg:w-72"
+            className="h-9 w-56 rounded border border-border bg-muted/70 pl-9 pr-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-primary/35 focus:bg-background lg:w-72"
           />
         </form>
 
@@ -113,36 +113,36 @@ export default function Topbar({
             onClick={() => setNoticeOpen((prev) => !prev)}
             aria-label="通知"
             aria-expanded={noticeOpen}
-            className="relative flex h-9 w-9 cursor-pointer items-center justify-center rounded border border-foreground-950/12 text-foreground-600 transition-colors hover:text-foreground-950"
+            className="relative flex h-9 w-9 cursor-pointer items-center justify-center rounded border border-border text-muted-foreground transition-colors hover:text-foreground"
           >
             <Bell aria-hidden="true" className="size-4" />
             {notices.length > 0 && (
-              <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-secondary-500" />
+              <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-muted-foreground" />
             )}
           </button>
           {noticeOpen ? (
-            <div className="absolute right-0 top-11 w-[min(320px,calc(100vw-32px))] overflow-hidden rounded border border-foreground-950/12 bg-background-50 shadow-xl">
-              <div className="flex items-center justify-between border-b border-foreground-950/10 px-4 py-2.5">
-                <p className="text-xs font-medium text-foreground-800">通知</p>
-                <span className="font-label text-[11px] text-foreground-400">
+            <div className="absolute right-0 top-11 w-[min(320px,calc(100vw-32px))] overflow-hidden rounded border border-border bg-background shadow-xl">
+              <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
+                <p className="text-xs font-medium text-foreground">通知</p>
+                <span className="font-label text-[11px] text-muted-foreground">
                   {notices.length} 条通知
                 </span>
               </div>
               <ul>
                 {notices.length === 0 && (
-                  <li className="p-5 text-xs text-foreground-500">暂无通知</li>
+                  <li className="p-5 text-xs text-muted-foreground">暂无通知</li>
                 )}
                 {notices.map((item) => (
                   <li
                     key={item.id}
-                    className="flex gap-2.5 border-b border-foreground-950/10 px-4 py-3 last:border-0"
+                    className="flex gap-2.5 border-b border-border px-4 py-3 last:border-0"
                   >
-                    <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded bg-primary-50 text-primary-700">
+                    <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded bg-primary/10 text-primary">
                       <i aria-hidden="true" className={`${item.icon} text-xs leading-none`} />
                     </span>
                     <div className="min-w-0">
-                      <p className="text-xs leading-relaxed text-foreground-800">{item.title}</p>
-                      <p className="mt-1 text-[11px] text-foreground-400">{item.time}</p>
+                      <p className="text-xs leading-relaxed text-foreground">{item.title}</p>
+                      <p className="mt-1 text-[11px] text-muted-foreground">{item.time}</p>
                     </div>
                   </li>
                 ))}
@@ -151,13 +151,11 @@ export default function Topbar({
           ) : null}
         </div>
 
-        <div className="hidden items-center gap-2 rounded border border-foreground-950/12 py-1 pl-1 pr-2.5 sm:flex">
-          <span className="flex h-7 w-7 items-center justify-center rounded bg-foreground-950 font-heading text-[11px] text-background-50">
+        <div className="hidden items-center gap-2 rounded border border-border py-1 pl-1 pr-2.5 sm:flex">
+          <span className="flex h-7 w-7 items-center justify-center rounded bg-inverse font-heading text-[11px] text-inverse-foreground">
             {username?.slice(0, 1).toUpperCase() ?? "访"}
           </span>
-          <span className="whitespace-nowrap text-xs text-foreground-700">
-            {username ?? "访客"}
-          </span>
+          <span className="whitespace-nowrap text-xs text-foreground">{username ?? "访客"}</span>
         </div>
         {username && <Logout />}
       </div>

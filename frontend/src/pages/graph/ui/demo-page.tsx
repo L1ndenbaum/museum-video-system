@@ -181,16 +181,16 @@ export default function KnowledgeGraph() {
         ].map((item) => (
           <div
             key={item.label}
-            className="flex items-center gap-2.5 rounded-sm border border-foreground-950/15 bg-background-50 px-3 py-2.5"
+            className="flex items-center gap-2.5 rounded-sm border border-border bg-background px-3 py-2.5"
           >
-            <span className="flex h-7 w-7 items-center justify-center rounded-sm bg-background-100 text-foreground-600">
+            <span className="flex h-7 w-7 items-center justify-center rounded-sm bg-muted text-muted-foreground">
               <i aria-hidden="true" className={`${item.icon} text-sm leading-none`} />
             </span>
             <div className="min-w-0">
-              <p className="text-[11.5px] text-foreground-500">{item.label}</p>
-              <p className="mt-0.5 font-label text-[13px] text-foreground-950">
+              <p className="text-[11.5px] text-muted-foreground">{item.label}</p>
+              <p className="mt-0.5 font-label text-[13px] text-foreground">
                 {item.value}
-                <span className="ml-1.5 text-[10.5px] font-normal text-foreground-400">
+                <span className="ml-1.5 text-[10.5px] font-normal text-muted-foreground">
                   {item.hint}
                 </span>
               </p>
@@ -200,16 +200,16 @@ export default function KnowledgeGraph() {
       </div>
 
       <div className="grid grid-cols-1 gap-3 2xl:grid-cols-[minmax(0,1fr)_320px]">
-        <section className="min-w-0 overflow-hidden rounded-sm border border-foreground-950/15 bg-background-50">
-          <div className="space-y-2 border-b border-foreground-950/12 px-3 py-2.5">
+        <section className="min-w-0 overflow-hidden rounded-sm border border-border bg-background">
+          <div className="space-y-2 border-b border-border px-3 py-2.5">
             <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setDomainFilter("")}
                 className={`cursor-pointer whitespace-nowrap rounded-sm border px-2.5 py-1 text-[11.5px] transition-colors ${
                   domainFilter === ""
-                    ? "border-foreground-950 bg-foreground-950 text-background-50"
-                    : "border-foreground-950/20 text-foreground-600 hover:bg-background-100"
+                    ? "border-foreground bg-inverse text-inverse-foreground"
+                    : "border-border text-muted-foreground hover:bg-muted"
                 }`}
               >
                 全部知识域
@@ -221,8 +221,8 @@ export default function KnowledgeGraph() {
                   onClick={() => setDomainFilter(domain.id === domainFilter ? "" : domain.id)}
                   className={`cursor-pointer whitespace-nowrap rounded-sm border px-2.5 py-1 text-[11.5px] transition-colors ${
                     domainFilter === domain.id
-                      ? "border-primary-600 bg-primary-50 text-primary-800"
-                      : "border-foreground-950/20 text-foreground-600 hover:bg-background-100"
+                      ? "border-primary bg-primary/10 text-primary"
+                      : "border-border text-muted-foreground hover:bg-muted"
                   }`}
                 >
                   {domain.name}
@@ -234,7 +234,7 @@ export default function KnowledgeGraph() {
               <div className="relative w-[184px] min-w-0">
                 <i
                   aria-hidden="true"
-                  className="ri-search-line pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-sm leading-none text-foreground-400"
+                  className="ri-search-line pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-sm leading-none text-muted-foreground"
                 />
                 <input
                   type="search"
@@ -252,8 +252,8 @@ export default function KnowledgeGraph() {
                 aria-pressed={onlyVerified}
                 className={`flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-sm border px-2.5 py-1.5 text-[11.5px] transition-colors ${
                   onlyVerified
-                    ? "border-primary-500 bg-primary-50 text-primary-800"
-                    : "border-foreground-950/20 text-foreground-600 hover:bg-background-100"
+                    ? "border-primary bg-primary/10 text-primary"
+                    : "border-border text-muted-foreground hover:bg-muted"
                 }`}
               >
                 <i
@@ -269,8 +269,8 @@ export default function KnowledgeGraph() {
                 aria-pressed={showRelated}
                 className={`flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-sm border px-2.5 py-1.5 text-[11.5px] transition-colors ${
                   showRelated
-                    ? "border-primary-500 bg-primary-50 text-primary-800"
-                    : "border-foreground-950/20 text-foreground-600 hover:bg-background-100"
+                    ? "border-primary bg-primary/10 text-primary"
+                    : "border-border text-muted-foreground hover:bg-muted"
                 }`}
               >
                 <i aria-hidden="true" className="ri-links-line text-xs leading-none" />
@@ -281,20 +281,20 @@ export default function KnowledgeGraph() {
                 <button
                   type="button"
                   onClick={resetFilters}
-                  className="flex cursor-pointer items-center gap-1 whitespace-nowrap px-1 text-[11.5px] text-primary-700 transition-colors hover:text-primary-800"
+                  className="flex cursor-pointer items-center gap-1 whitespace-nowrap px-1 text-[11.5px] text-primary transition-colors hover:text-primary"
                 >
                   <i aria-hidden="true" className="ri-close-circle-line text-xs leading-none" />
                   清除筛选
                 </button>
               ) : null}
 
-              <span className="ml-auto whitespace-nowrap font-label text-[11px] text-foreground-400">
+              <span className="ml-auto whitespace-nowrap font-label text-[11px] text-muted-foreground">
                 当前可见 {filteredCount} / {graph.nodes.length}
               </span>
             </div>
           </div>
 
-          <p className="px-3 pt-2 text-[11px] text-foreground-500">
+          <p className="px-3 pt-2 text-[11px] text-muted-foreground">
             画布支持左右滚动，点击节点可查看关联与详情。
           </p>
           <div className="overflow-x-auto px-3 py-2">
@@ -313,31 +313,31 @@ export default function KnowledgeGraph() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-foreground-950/10 px-3 py-2 text-[11px] text-foreground-500">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border px-3 py-2 text-[11px] text-muted-foreground">
             <span className="flex items-center gap-1.5">
-              <span className="h-2.5 w-4 bg-foreground-950" />
+              <span className="h-2.5 w-4 bg-inverse" />
               知识域
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="h-2.5 w-4 border border-foreground-950/40 bg-background-50" />
+              <span className="h-2.5 w-4 border border-foreground/40 bg-background" />
               知识单元
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="h-2.5 w-[2px] bg-primary-600" />
+              <span className="h-2.5 w-[2px] bg-primary" />
               已入库知识点
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="h-2.5 w-[2px] bg-accent-500" />
+              <span className="h-2.5 w-[2px] bg-notice" />
               待校验
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="h-2.5 w-[2px] bg-foreground-300" />
+              <span className="h-2.5 w-[2px] bg-border" />
               草稿
             </span>
             <span className="flex items-center gap-1.5">
               <i
                 aria-hidden="true"
-                className="ri-links-line text-[11px] leading-none text-primary-600"
+                className="ri-links-line text-[11px] leading-none text-primary"
               />
               朱红虚线为知识点关联
             </span>
@@ -347,27 +347,27 @@ export default function KnowledgeGraph() {
         <aside className="hidden min-w-0 xl:block">
           <div className="sticky top-20 max-h-[calc(100vh-6rem)]">
             {inspector ?? (
-              <div className="rounded-sm border border-foreground-950/15 bg-background-50 px-3.5 py-3.5">
-                <h2 className="font-heading text-sm text-foreground-950">怎么读这张图</h2>
-                <ul className="mt-2 space-y-2 text-[11.5px] leading-relaxed text-foreground-600">
+              <div className="rounded-sm border border-border bg-background px-3.5 py-3.5">
+                <h2 className="font-heading text-sm text-foreground">怎么读这张图</h2>
+                <ul className="mt-2 space-y-2 text-[11.5px] leading-relaxed text-muted-foreground">
                   <li>
-                    <span className="text-foreground-900">自上而下</span>是归属：域 → 单元 →
+                    <span className="text-foreground">自上而下</span>是归属：域 → 单元 →
                     知识点。点的位置不代表重要程度，只代表它归在哪个问题下。
                   </li>
                   <li>
-                    <span className="text-foreground-900">朱红虚线</span>
+                    <span className="text-foreground">朱红虚线</span>
                     是知识点之间的关联，来自共同标签与讲解顺序。连线越密的地方，越适合做成专题。
                   </li>
                   <li>
-                    <span className="text-foreground-900">没有连线的节点</span>
+                    <span className="text-foreground">没有连线的节点</span>
                     是孤岛。这些知识点可以单独成篇，但还不能支撑一条叙事线。
                   </li>
                   <li>
                     点任一知识点，这里会显示它的定义、标准标签、影像证据与相邻节点，也可以直接校验入库。
                   </li>
                 </ul>
-                <div className="mt-3 border-t border-foreground-950/10 pt-2.5">
-                  <p className="text-[11px] leading-relaxed text-foreground-500">
+                <div className="mt-3 border-t border-border pt-2.5">
+                  <p className="text-[11px] leading-relaxed text-muted-foreground">
                     当前 {points.length} 个知识点、{relatedCount}{" "}
                     条关联。如果把「只看已入库」打开，草稿与待校验会先淡出，方便看已交付的部分是否连得起来。
                   </p>

@@ -30,11 +30,11 @@ export default function DomainTree({
   const totalPoints = points.length;
 
   return (
-    <aside className="rounded-xl border border-foreground-950/15 bg-background-50">
-      <div className="flex items-center justify-between border-b border-foreground-950/10 px-4 py-3">
+    <aside className="rounded-xl border border-border bg-background">
+      <div className="flex items-center justify-between border-b border-border px-4 py-3">
         <div>
-          <h2 className="font-heading text-sm text-foreground-950">知识域</h2>
-          <p className="mt-0.5 text-[11px] text-foreground-500">
+          <h2 className="font-heading text-sm text-foreground">知识域</h2>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
             {domains.length} 个域 · {topics.length} 个单元
           </p>
         </div>
@@ -43,8 +43,8 @@ export default function DomainTree({
           onClick={() => onSelectTopic(null, "")}
           className={`cursor-pointer whitespace-nowrap rounded-md border px-2 py-1 text-[11px] transition-colors ${
             activeTopicId === null && activeDomainId === ""
-              ? "border-primary-300 bg-primary-50 text-primary-700"
-              : "border-foreground-950/15 text-foreground-600 hover:bg-background-100"
+              ? "border-primary/35 bg-primary/10 text-primary"
+              : "border-border text-muted-foreground hover:bg-muted"
           }`}
         >
           全部 {totalPoints}
@@ -63,7 +63,7 @@ export default function DomainTree({
                 onClick={() => onSelectDomain(domain.id)}
                 aria-expanded={isActiveDomain}
                 className={`flex w-full cursor-pointer items-start gap-2.5 rounded-lg px-2 py-2 text-left transition-colors ${
-                  isActiveDomain ? "bg-background-100" : "hover:bg-background-100/70"
+                  isActiveDomain ? "bg-muted" : "hover:bg-muted/70"
                 }`}
               >
                 <span
@@ -72,20 +72,20 @@ export default function DomainTree({
                   <i aria-hidden="true" className={`${domain.icon} text-xs leading-none`} />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[0.82rem] text-foreground-900">
+                  <span className="block truncate text-[0.82rem] text-foreground">
                     {domain.name}
                   </span>
-                  <span className="mt-0.5 block font-label text-[9px] uppercase tracking-[0.12em] text-foreground-400">
+                  <span className="mt-0.5 block font-label text-[9px] uppercase tracking-[0.12em] text-muted-foreground">
                     {domain.en}
                   </span>
                 </span>
-                <span className="mt-0.5 shrink-0 font-label text-[11px] text-foreground-400">
+                <span className="mt-0.5 shrink-0 font-label text-[11px] text-muted-foreground">
                   {countOfDomain(domain.id)}
                 </span>
               </button>
 
               {isActiveDomain ? (
-                <ul className="mb-1 ml-[18px] mt-1 space-y-0.5 border-l border-foreground-950/10 pl-2">
+                <ul className="mb-1 ml-[18px] mt-1 space-y-0.5 border-l border-border pl-2">
                   {domainTopics.map((topic) => {
                     const isActive = activeTopicId === topic.id;
                     return (
@@ -95,15 +95,15 @@ export default function DomainTree({
                           onClick={() => onSelectTopic(topic.id, domain.id)}
                           className={`flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors ${
                             isActive
-                              ? "bg-primary-50 text-primary-800"
-                              : "text-foreground-600 hover:bg-background-100"
+                              ? "bg-primary/10 text-primary"
+                              : "text-muted-foreground hover:bg-muted"
                           }`}
                         >
                           <span className="min-w-0 flex-1 truncate text-[0.76rem]">
                             {topic.name}
                           </span>
                           <span
-                            className={`shrink-0 font-label text-[11px] ${isActive ? "text-primary-700" : "text-foreground-400"}`}
+                            className={`shrink-0 font-label text-[11px] ${isActive ? "text-primary" : "text-muted-foreground"}`}
                           >
                             {countOfTopic(topic.id)}
                           </span>
@@ -118,8 +118,8 @@ export default function DomainTree({
         })}
       </ul>
 
-      <div className="border-t border-foreground-950/10 px-4 py-3">
-        <p className="text-[11px] leading-relaxed text-foreground-500">
+      <div className="border-t border-border px-4 py-3">
+        <p className="text-[11px] leading-relaxed text-muted-foreground">
           知识域用于组织讲座主题，知识单元对应一节课里的一组问题，知识点是可以被单独引用的最小单元。
         </p>
       </div>

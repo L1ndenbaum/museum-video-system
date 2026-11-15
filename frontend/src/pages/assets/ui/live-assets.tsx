@@ -49,7 +49,7 @@ export default function LiveAssets() {
         description="保存馆藏视频原始资料。从可靠入库开始，为内容理解、编目与知识关联建立基础。"
         actions={
           <>
-            <Link to="/workbench/review" className="self-center text-sm text-primary-700">
+            <Link to="/workbench/review" className="self-center text-sm text-primary">
               检索片段 →
             </Link>
             <Button
@@ -104,10 +104,10 @@ export default function LiveAssets() {
         subtitle={videos.data ? `共 ${videos.data.total} 条 · 每页 20 条` : "读取资料库"}
         bodyClassName="p-0"
       >
-        <div className="flex flex-wrap items-center gap-3 border-b border-foreground-950/10 p-4">
+        <div className="flex flex-wrap items-center gap-3 border-b border-border p-4">
           <div className="relative min-w-0 flex-1">
             <i
-              className="ri-search-line absolute left-3 top-2.5 text-foreground-400"
+              className="ri-search-line absolute left-3 top-2.5 text-muted-foreground"
               aria-hidden="true"
             />
             <input
@@ -121,7 +121,7 @@ export default function LiveAssets() {
               className={`${inputClass} pl-9`}
             />
           </div>
-          <span className="text-xs text-foreground-500">当前页 {items.length} 条</span>
+          <span className="text-xs text-muted-foreground">当前页 {items.length} 条</span>
         </div>
         {videos.isPending ? (
           <div className="p-12 text-center text-sm" aria-live="polite">
@@ -129,7 +129,7 @@ export default function LiveAssets() {
           </div>
         ) : videos.isError ? (
           <div className="p-6" role="alert">
-            <p className="text-sm text-primary-700">{errorMessage(videos.error)}</p>
+            <p className="text-sm text-primary">{errorMessage(videos.error)}</p>
             <Button className="mt-3" variant="outline" onClick={() => void videos.refetch()}>
               重新加载
             </Button>
@@ -157,7 +157,7 @@ export default function LiveAssets() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[700px] text-left text-xs">
-              <thead className="border-b border-foreground-950/10 bg-background-100/60 text-foreground-500">
+              <thead className="border-b border-border bg-muted/60 text-muted-foreground">
                 <tr>
                   {["视频素材", "文件大小", "状态", "入库时间"].map((label) => (
                     <th key={label} className="px-4 py-3 font-normal">
@@ -166,31 +166,26 @@ export default function LiveAssets() {
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-foreground-950/10">
+              <tbody className="divide-y divide-border">
                 {items.map((video) => (
-                  <tr key={video.id} className="hover:bg-background-100/50">
+                  <tr key={video.id} className="hover:bg-muted/50">
                     <td aria-label={video.filename} className="max-w-[360px] px-4 py-4">
                       <div className="flex items-center gap-3">
-                        <span className="flex h-12 w-16 shrink-0 items-center justify-center border border-foreground-950/10 bg-background-100">
+                        <span className="flex h-12 w-16 shrink-0 items-center justify-center border border-border bg-muted">
                           <i
-                            className="ri-film-line text-xl text-foreground-400"
+                            className="ri-film-line text-xl text-muted-foreground"
                             aria-hidden="true"
                           />
                         </span>
                         <div className="min-w-0">
-                          <p
-                            className="truncate text-sm text-foreground-900"
-                            title={video.filename}
-                          >
+                          <p className="truncate text-sm text-foreground" title={video.filename}>
                             {video.filename}
                           </p>
-                          <p className="mt-1 font-label text-[11px] text-foreground-500">
+                          <p className="mt-1 font-label text-[11px] text-muted-foreground">
                             {video.category ?? video.content_type}
                           </p>
                           {!!video.tags?.length && (
-                            <p className="mt-1 text-xs text-primary-700">
-                              {video.tags.join(" · ")}
-                            </p>
+                            <p className="mt-1 text-xs text-primary">{video.tags.join(" · ")}</p>
                           )}
                         </div>
                       </div>
@@ -199,11 +194,11 @@ export default function LiveAssets() {
                       {sizeLabel(video.size_bytes)}
                     </td>
                     <td className="px-4 py-4">
-                      <span className="whitespace-nowrap rounded border border-primary-200 bg-primary-50 px-2 py-1 text-primary-700">
+                      <span className="whitespace-nowrap rounded border border-primary/35 bg-primary/10 px-2 py-1 text-primary">
                         {states[video.analysis_status]}
                       </span>
                       {video.analysis_error && (
-                        <p className="mt-2 text-xs text-foreground-600">{video.analysis_error}</p>
+                        <p className="mt-2 text-xs text-muted-foreground">{video.analysis_error}</p>
                       )}
                       {video.can_retry && (
                         <Button
@@ -216,7 +211,7 @@ export default function LiveAssets() {
                         </Button>
                       )}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-4 font-label text-foreground-500">
+                    <td className="whitespace-nowrap px-4 py-4 font-label text-muted-foreground">
                       {new Date(video.uploaded_at ?? video.created_at).toLocaleString("zh-CN")}
                     </td>
                   </tr>
@@ -225,8 +220,8 @@ export default function LiveAssets() {
             </table>
           </div>
         )}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-foreground-950/10 px-4 py-3 text-xs">
-          <span className="text-foreground-500">分析完成后，可按画面或讲解内容检索片段。</span>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3 text-xs">
+          <span className="text-muted-foreground">分析完成后，可按画面或讲解内容检索片段。</span>
           <div className="flex items-center gap-3">
             <Button
               variant="outline"
@@ -297,7 +292,7 @@ export default function LiveAssets() {
           ref={fileInput}
           type="file"
           accept=".mp4,.mov,.mkv,.webm,.avi"
-          className={`${inputClass} file:mr-3 file:border-0 file:bg-background-200 file:px-3 file:py-1 file:text-foreground-800`}
+          className={`${inputClass} file:mr-3 file:border-0 file:bg-muted file:px-3 file:py-1 file:text-foreground`}
           disabled={busy || pendingConfirmation}
           onChange={(event) => {
             setFile(event.target.files?.[0] ?? null);
@@ -305,14 +300,14 @@ export default function LiveAssets() {
             upload.reset();
           }}
         />
-        <p className="mt-3 text-xs text-foreground-500">
+        <p className="mt-3 text-xs text-muted-foreground">
           {info.data
             ? `单个文件最大 ${sizeLabel(info.data.upload_max_bytes)}`
             : "正在读取上传限制…"}{" "}
           · MP4、MOV、MKV、WebM、AVI
         </p>
         {info.isError && (
-          <p role="alert" className="mt-3 text-xs text-primary-700">
+          <p role="alert" className="mt-3 text-xs text-primary">
             暂时无法读取上传配置。
             <button className="ml-2 underline" onClick={() => void info.refetch()}>
               重试
@@ -327,7 +322,7 @@ export default function LiveAssets() {
         {upload.isPending && (
           <div className="mt-4" aria-live="polite">
             <progress
-              className="w-full accent-primary-600"
+              className="w-full accent-primary"
               value={progress}
               max={100}
               aria-label="上传进度"
@@ -339,12 +334,12 @@ export default function LiveAssets() {
         )}
         {discard.isError && <p role="alert">{errorMessage(discard.error)}</p>}
         {upload.isError && (
-          <p role="alert" className="mt-4 text-sm text-primary-700">
+          <p role="alert" className="mt-4 text-sm text-primary">
             {errorMessage(upload.error)}
           </p>
         )}
         {upload.isSuccess && (
-          <output className="mt-4 block text-sm text-primary-700">视频已成功入库</output>
+          <output className="mt-4 block text-sm text-primary">视频已成功入库</output>
         )}
       </Modal>
     </div>

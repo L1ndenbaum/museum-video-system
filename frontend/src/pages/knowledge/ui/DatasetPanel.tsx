@@ -36,8 +36,8 @@ export default function DatasetPanel({
       title="数据集产出"
       subtitle="只有校验入库、且挂载了影像与标签的知识点，才会进入对外输出的数据集"
       action={
-        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded border border-primary-200 bg-primary-50 px-2.5 py-1 text-[11px] text-primary-700">
-          <span className="h-1.5 w-1.5 rounded bg-primary-500" />
+        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded border border-primary/35 bg-primary/10 px-2.5 py-1 text-[11px] text-primary">
+          <span className="h-1.5 w-1.5 rounded bg-primary" />
           就绪度 {readiness}%
         </span>
       }
@@ -46,37 +46,37 @@ export default function DatasetPanel({
         <div>
           <div className="flex items-end gap-4">
             <div>
-              <p className="font-heading text-3xl text-foreground-950">{readiness}%</p>
-              <p className="mt-1 text-[12px] text-foreground-500">知识点校验完成度</p>
+              <p className="font-heading text-3xl text-foreground">{readiness}%</p>
+              <p className="mt-1 text-[12px] text-muted-foreground">知识点校验完成度</p>
             </div>
             <div className="grid flex-1 grid-cols-3 gap-2">
               {[
-                { label: "已入库", value: verified, tone: "text-primary-700" },
-                { label: "待校验", value: reviewing, tone: "text-accent-800" },
-                { label: "草稿", value: draft, tone: "text-foreground-600" },
+                { label: "已入库", value: verified, tone: "text-primary" },
+                { label: "待校验", value: reviewing, tone: "text-notice" },
+                { label: "草稿", value: draft, tone: "text-muted-foreground" },
               ].map((item) => (
-                <div key={item.label} className="rounded-lg bg-background-100 px-2.5 py-2">
-                  <p className="text-[11px] text-foreground-500">{item.label}</p>
+                <div key={item.label} className="rounded-lg bg-muted px-2.5 py-2">
+                  <p className="text-[11px] text-muted-foreground">{item.label}</p>
                   <p className={`mt-1 font-label text-sm ${item.tone}`}>{item.value}</p>
                 </div>
               ))}
             </div>
           </div>
 
-          <div className="mt-3 h-1.5 w-full overflow-hidden rounded bg-background-200">
-            <div className="h-full rounded bg-primary-500" style={{ width: `${readiness}%` }} />
+          <div className="mt-3 h-1.5 w-full overflow-hidden rounded bg-muted">
+            <div className="h-full rounded bg-primary" style={{ width: `${readiness}%` }} />
           </div>
 
           <dl className="mt-3 grid grid-cols-2 gap-2">
-            <div className="rounded-lg border border-foreground-950/10 px-3 py-2">
-              <dt className="text-[11px] text-foreground-500">影像证据片段</dt>
-              <dd className="mt-1 font-label text-sm text-foreground-900">{refsTotal} 段</dd>
+            <div className="rounded-lg border border-border px-3 py-2">
+              <dt className="text-[11px] text-muted-foreground">影像证据片段</dt>
+              <dd className="mt-1 font-label text-sm text-foreground">{refsTotal} 段</dd>
             </div>
-            <div className="rounded-lg border border-foreground-950/10 px-3 py-2">
-              <dt className="text-[11px] text-foreground-500">已编目讲座覆盖</dt>
-              <dd className="mt-1 font-label text-sm text-foreground-900">
+            <div className="rounded-lg border border-border px-3 py-2">
+              <dt className="text-[11px] text-muted-foreground">已编目讲座覆盖</dt>
+              <dd className="mt-1 font-label text-sm text-foreground">
                 {coverage}%{" "}
-                <span className="text-[11px] text-foreground-400">
+                <span className="text-[11px] text-muted-foreground">
                   （{coveredVideos}/{videos.length}）
                 </span>
               </dd>
@@ -96,16 +96,16 @@ export default function DatasetPanel({
                 : 0;
               return (
                 <li key={domain.id} className="flex items-center gap-2.5">
-                  <span className="w-[72px] shrink-0 truncate text-[12px] text-foreground-700">
+                  <span className="w-[72px] shrink-0 truncate text-[12px] text-foreground">
                     {domain.name}
                   </span>
-                  <span className="h-1.5 flex-1 overflow-hidden rounded bg-background-200">
+                  <span className="h-1.5 flex-1 overflow-hidden rounded bg-muted">
                     <span
                       className={`block h-full rounded ${domainTone[domain.tone].bar}`}
                       style={{ width: `${percent}%` }}
                     />
                   </span>
-                  <span className="w-9 shrink-0 text-right font-label text-[11px] text-foreground-500">
+                  <span className="w-9 shrink-0 text-right font-label text-[11px] text-muted-foreground">
                     {percent}%
                   </span>
                 </li>
@@ -114,27 +114,27 @@ export default function DatasetPanel({
           </ul>
         </div>
 
-        <div className="rounded-lg border border-foreground-950/10 bg-background-100/50 px-3.5 py-3">
-          <p className="text-xs font-medium text-foreground-800">缺口清单</p>
+        <div className="rounded-lg border border-border bg-muted/50 px-3.5 py-3">
+          <p className="text-xs font-medium text-foreground">缺口清单</p>
           <ul className="mt-2 space-y-1.5">
-            <li className="flex items-start gap-1.5 text-[12px] leading-relaxed text-foreground-600">
+            <li className="flex items-start gap-1.5 text-[12px] leading-relaxed text-muted-foreground">
               <i
                 aria-hidden="true"
-                className="ri-error-warning-line mt-0.5 text-xs leading-none text-accent-600"
+                className="ri-error-warning-line mt-0.5 text-xs leading-none text-notice"
               />
               <span>{noRefPoints.length} 个知识点只有文字，没有影像证据</span>
             </li>
-            <li className="flex items-start gap-1.5 text-[12px] leading-relaxed text-foreground-600">
+            <li className="flex items-start gap-1.5 text-[12px] leading-relaxed text-muted-foreground">
               <i
                 aria-hidden="true"
-                className="ri-price-tag-3-line mt-0.5 text-xs leading-none text-accent-600"
+                className="ri-price-tag-3-line mt-0.5 text-xs leading-none text-notice"
               />
               <span>{noTagPoints.length} 个知识点缺少标准标签，无法进入专题聚合</span>
             </li>
-            <li className="flex items-start gap-1.5 text-[12px] leading-relaxed text-foreground-600">
+            <li className="flex items-start gap-1.5 text-[12px] leading-relaxed text-muted-foreground">
               <i
                 aria-hidden="true"
-                className="ri-draft-line mt-0.5 text-xs leading-none text-foreground-400"
+                className="ri-draft-line mt-0.5 text-xs leading-none text-muted-foreground"
               />
               <span>
                 {draftPoints.length > 0
@@ -147,8 +147,8 @@ export default function DatasetPanel({
             </li>
           </ul>
 
-          <div className="mt-3 border-t border-foreground-950/15 pt-2.5">
-            <p className="text-[11px] leading-relaxed text-foreground-500">
+          <div className="mt-3 border-t border-border pt-2.5">
+            <p className="text-[11px] leading-relaxed text-muted-foreground">
               导出的数据集可直接用于微调多模态模型，或供给导览、微展览等应用调用。
             </p>
             <div className="mt-2 flex flex-wrap gap-1.5">

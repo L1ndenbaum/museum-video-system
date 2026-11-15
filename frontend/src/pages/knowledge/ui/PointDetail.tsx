@@ -38,8 +38,8 @@ export default function PointDetail({
 
   return (
     <div className="space-y-4">
-      <section className="overflow-hidden rounded-xl border border-foreground-950/15 bg-background-50">
-        <div className="relative h-32 bg-background-200">
+      <section className="overflow-hidden rounded-xl border border-border bg-background">
+        <div className="relative h-32 bg-muted">
           {topic ? (
             <img
               src={topic.cover}
@@ -48,12 +48,12 @@ export default function PointDetail({
               className="h-full w-full object-cover object-top"
             />
           ) : null}
-          <div className="absolute inset-0 bg-gradient-to-t from-foreground-950/85 via-foreground-950/35 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-inverse/85 via-inverse/35 to-transparent" />
           <div className="absolute inset-x-0 bottom-0 px-4 pb-3">
-            <p className="font-label text-[9px] uppercase tracking-[0.2em] text-background-50/70">
+            <p className="font-label text-[9px] uppercase tracking-[0.2em] text-inverse-foreground/70">
               {domain?.name} / {topic?.name}
             </p>
-            <h2 className="mt-1 font-heading text-base leading-snug text-background-50">
+            <h2 className="mt-1 font-heading text-base leading-snug text-inverse-foreground">
               {point.name}
             </h2>
           </div>
@@ -67,38 +67,36 @@ export default function PointDetail({
               <span className={`h-1 w-1 rounded ${status.dot}`} />
               {status.label}
             </span>
-            <span className="rounded bg-background-100 px-1.5 py-0.5 text-[11px] text-foreground-600">
+            <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
               {point.type}
             </span>
-            <span className="font-label text-[11px] text-foreground-400">{point.id}</span>
-            <span className="ml-auto flex items-center gap-1 whitespace-nowrap font-label text-[11px] text-foreground-500">
+            <span className="font-label text-[11px] text-muted-foreground">{point.id}</span>
+            <span className="ml-auto flex items-center gap-1 whitespace-nowrap font-label text-[11px] text-muted-foreground">
               <i aria-hidden="true" className="ri-sparkling-line text-[12px] leading-none" />
               AI 置信 {point.confidence}%
             </span>
           </div>
 
-          <p className="mt-3 text-[0.8rem] leading-relaxed text-foreground-700">
-            {point.definition}
-          </p>
+          <p className="mt-3 text-[0.8rem] leading-relaxed text-foreground">{point.definition}</p>
 
           <div className="mt-3 flex flex-wrap gap-1.5">
             {point.tags.length > 0 ? (
               point.tags.map((tag) => (
                 <span
                   key={tag}
-                  className="rounded bg-background-100 px-1.5 py-0.5 text-[11px] text-foreground-600"
+                  className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground"
                 >
                   #{tag}
                 </span>
               ))
             ) : (
-              <span className="rounded border border-dashed border-accent-300 bg-accent-50 px-1.5 py-0.5 text-[11px] text-accent-900">
+              <span className="rounded border border-dashed border-notice/40 bg-notice/10 px-1.5 py-0.5 text-[11px] text-notice">
                 缺少标准标签，无法进入专题聚合
               </span>
             )}
           </div>
 
-          <p className="mt-3 font-label text-[11px] text-foreground-400">
+          <p className="mt-3 font-label text-[11px] text-muted-foreground">
             来源：{point.source} · 更新于 {point.updatedAt}
           </p>
 
@@ -122,20 +120,22 @@ export default function PointDetail({
         </div>
       </section>
 
-      <section className="rounded-xl border border-foreground-950/15 bg-background-50">
-        <div className="flex items-center justify-between border-b border-foreground-950/10 px-4 py-3">
+      <section className="rounded-xl border border-border bg-background">
+        <div className="flex items-center justify-between border-b border-border px-4 py-3">
           <div>
-            <h3 className="font-heading text-sm text-foreground-950">多模态证据</h3>
-            <p className="mt-0.5 text-[11px] text-foreground-500">
+            <h3 className="font-heading text-sm text-foreground">多模态证据</h3>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
               同一知识点下的影像、时间轴与关键帧
             </p>
           </div>
-          <span className="font-label text-[12px] text-foreground-500">{point.refs.length} 段</span>
+          <span className="font-label text-[12px] text-muted-foreground">
+            {point.refs.length} 段
+          </span>
         </div>
 
         {point.refs.length === 0 ? (
           <div className="px-4 py-5">
-            <p className="rounded-lg border border-dashed border-foreground-950/15 px-3 py-4 text-center text-[12px] text-foreground-500">
+            <p className="rounded-lg border border-dashed border-border px-3 py-4 text-center text-[12px] text-muted-foreground">
               还没有绑定影像片段，这个知识点目前只有文字定义，不能直接输出给应用。
             </p>
             <button type="button" onClick={onOpenBind} className={`${ghostButton} mt-2 w-full`}>
@@ -144,7 +144,7 @@ export default function PointDetail({
             </button>
           </div>
         ) : (
-          <ul className="divide-y divide-background-200">
+          <ul className="divide-y divide-border">
             {point.refs.map((ref) => {
               const video = videos.find((item) => item.id === ref.videoId);
               const seriesItem = video
@@ -155,7 +155,7 @@ export default function PointDetail({
                   key={`${ref.videoId}-${ref.start}`}
                   className="flex items-start gap-2.5 px-4 py-2.5"
                 >
-                  <span className="mt-0.5 h-9 w-14 shrink-0 overflow-hidden rounded bg-background-200">
+                  <span className="mt-0.5 h-9 w-14 shrink-0 overflow-hidden rounded bg-muted">
                     {video ? (
                       <img
                         src={video.cover}
@@ -169,22 +169,22 @@ export default function PointDetail({
                     {video ? (
                       <Link
                         to={`/workbench/review?video=${video.id}`}
-                        className="block cursor-pointer truncate text-[12px] text-foreground-900 transition-colors hover:text-primary-700"
+                        className="block cursor-pointer truncate text-[12px] text-foreground transition-colors hover:text-primary"
                       >
                         {video.title}
                       </Link>
                     ) : (
-                      <p className="truncate text-[12px] text-foreground-500">影像已删除</p>
+                      <p className="truncate text-[12px] text-muted-foreground">影像已删除</p>
                     )}
-                    <p className="mt-1 flex flex-wrap items-center gap-x-1.5 font-label text-[11px] text-foreground-500">
+                    <p className="mt-1 flex flex-wrap items-center gap-x-1.5 font-label text-[11px] text-muted-foreground">
                       <span>
                         {ref.start} – {ref.end}
                       </span>
-                      <span className="text-foreground-300">·</span>
+                      <span className="text-muted-foreground">·</span>
                       <span>{ref.kind}</span>
                       {seriesItem ? (
                         <>
-                          <span className="text-foreground-300">·</span>
+                          <span className="text-muted-foreground">·</span>
                           <span className="truncate">{seriesItem.name}</span>
                         </>
                       ) : null}
@@ -195,7 +195,7 @@ export default function PointDetail({
                     onClick={() => onUnlink(ref.videoId, ref.start)}
                     aria-label="解绑片段"
                     title="解绑"
-                    className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded text-foreground-400 transition-colors hover:bg-background-100 hover:text-secondary-700"
+                    className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-muted-foreground"
                   >
                     <i aria-hidden="true" className="ri-link-unlink text-xs leading-none" />
                   </button>
@@ -206,13 +206,13 @@ export default function PointDetail({
         )}
       </section>
 
-      <section className="rounded-xl border border-foreground-950/15 bg-background-50 px-4 py-3.5">
-        <h3 className="font-heading text-sm text-foreground-950">关联知识点</h3>
-        <p className="mt-0.5 text-[11px] text-foreground-500">
+      <section className="rounded-xl border border-border bg-background px-4 py-3.5">
+        <h3 className="font-heading text-sm text-foreground">关联知识点</h3>
+        <p className="mt-0.5 text-[11px] text-muted-foreground">
           由共同标签与讲解顺序推算，可人工调整
         </p>
         {relatedPoints.length === 0 ? (
-          <p className="mt-2.5 text-[12px] text-foreground-400">
+          <p className="mt-2.5 text-[12px] text-muted-foreground">
             暂无关联，校验更多片段后会自动生成。
           </p>
         ) : (
@@ -222,18 +222,18 @@ export default function PointDetail({
                 <button
                   type="button"
                   onClick={() => onSelectPoint(item.id)}
-                  className="flex w-full cursor-pointer items-center gap-2 rounded-lg border border-foreground-950/10 px-2.5 py-2 text-left transition-colors hover:border-primary-200 hover:bg-background-100"
+                  className="flex w-full cursor-pointer items-center gap-2 rounded-lg border border-border px-2.5 py-2 text-left transition-colors hover:border-primary/35 hover:bg-muted"
                 >
                   <i
                     aria-hidden="true"
-                    className="ri-node-tree text-xs leading-none text-primary-600"
+                    className="ri-node-tree text-xs leading-none text-primary"
                   />
-                  <span className="min-w-0 flex-1 truncate text-[12px] text-foreground-800">
+                  <span className="min-w-0 flex-1 truncate text-[12px] text-foreground">
                     {item.name}
                   </span>
                   <i
                     aria-hidden="true"
-                    className="ri-arrow-right-s-line text-xs leading-none text-foreground-300"
+                    className="ri-arrow-right-s-line text-xs leading-none text-muted-foreground"
                   />
                 </button>
               </li>

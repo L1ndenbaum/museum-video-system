@@ -31,13 +31,13 @@ export default function GraphInspector({
   const refs = point.refs.slice(0, 4);
 
   return (
-    <div className="flex max-h-full w-full flex-col overflow-hidden rounded-sm border border-foreground-950/25 bg-background-50 shadow-lg">
-      <header className="flex items-start justify-between gap-2 border-b border-foreground-950/12 px-3.5 py-2.5">
+    <div className="flex max-h-full w-full flex-col overflow-hidden rounded-sm border border-border bg-background shadow-lg">
+      <header className="flex items-start justify-between gap-2 border-b border-border px-3.5 py-2.5">
         <div className="min-w-0">
-          <p className="font-label text-[10px] uppercase tracking-[0.18em] text-foreground-400">
+          <p className="font-label text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
             {domain?.name ?? "知识域"} / {topic?.name ?? "知识单元"}
           </p>
-          <h2 className="mt-1 font-heading text-[0.95rem] leading-snug text-foreground-950">
+          <h2 className="mt-1 font-heading text-[0.95rem] leading-snug text-foreground">
             {point.name}
           </h2>
         </div>
@@ -45,7 +45,7 @@ export default function GraphInspector({
           type="button"
           onClick={onClose}
           aria-label="关闭详情"
-          className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-foreground-400 transition-colors hover:bg-background-100 hover:text-foreground-900"
+          className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
           <i aria-hidden="true" className="ri-close-line text-sm leading-none" />
         </button>
@@ -59,40 +59,40 @@ export default function GraphInspector({
             <span className={`h-1 w-1 rounded-full ${status.dot}`} />
             {status.label}
           </span>
-          <span className="rounded-sm bg-background-100 px-1.5 py-0.5 text-[10.5px] text-foreground-600">
+          <span className="rounded-sm bg-muted px-1.5 py-0.5 text-[10.5px] text-muted-foreground">
             {point.type}
           </span>
-          <span className="font-label text-[10.5px] text-foreground-400">{point.id}</span>
+          <span className="font-label text-[10.5px] text-muted-foreground">{point.id}</span>
         </div>
 
-        <p className="mt-2.5 text-[12px] leading-relaxed text-foreground-700">{point.definition}</p>
+        <p className="mt-2.5 text-[12px] leading-relaxed text-foreground">{point.definition}</p>
 
         {point.tags.length > 0 ? (
           <div className="mt-2.5 flex flex-wrap gap-1">
             {point.tags.map((tag) => (
               <span
                 key={tag}
-                className="rounded-sm bg-background-100 px-1.5 py-0.5 text-[10.5px] text-foreground-600"
+                className="rounded-sm bg-muted px-1.5 py-0.5 text-[10.5px] text-muted-foreground"
               >
                 #{tag}
               </span>
             ))}
           </div>
         ) : (
-          <p className="mt-2.5 rounded-sm border border-dashed border-accent-300 bg-accent-50 px-1.5 py-1 text-[10.5px] text-accent-900">
+          <p className="mt-2.5 rounded-sm border border-dashed border-notice/40 bg-notice/10 px-1.5 py-1 text-[10.5px] text-notice">
             缺少标准标签，无法进入专题聚合
           </p>
         )}
 
-        <div className="mt-3.5 border-t border-foreground-950/10 pt-2.5">
+        <div className="mt-3.5 border-t border-border pt-2.5">
           <div className="flex items-baseline justify-between">
-            <h3 className="font-heading text-[12px] text-foreground-950">影像证据</h3>
-            <span className="font-label text-[10.5px] text-foreground-400">
+            <h3 className="font-heading text-[12px] text-foreground">影像证据</h3>
+            <span className="font-label text-[10.5px] text-muted-foreground">
               {point.refs.length} 段
             </span>
           </div>
           {refs.length === 0 ? (
-            <p className="mt-1.5 text-[11px] leading-relaxed text-foreground-400">
+            <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
               暂无影像，该知识点目前只有文字定义。
             </p>
           ) : (
@@ -106,21 +106,21 @@ export default function GraphInspector({
                   <li key={`${ref.videoId}-${ref.start}`}>
                     <Link
                       to={`/workbench/review?video=${ref.videoId}`}
-                      className="flex cursor-pointer items-center gap-1.5 rounded-sm px-1 py-1 transition-colors hover:bg-background-100"
+                      className="flex cursor-pointer items-center gap-1.5 rounded-sm px-1 py-1 transition-colors hover:bg-muted"
                     >
                       <i
                         aria-hidden="true"
-                        className="ri-play-circle-line text-xs leading-none text-primary-600"
+                        className="ri-play-circle-line text-xs leading-none text-primary"
                       />
-                      <span className="min-w-0 flex-1 truncate text-[11px] text-foreground-800">
+                      <span className="min-w-0 flex-1 truncate text-[11px] text-foreground">
                         {video?.title ?? "影像已删除"}
                       </span>
-                      <span className="shrink-0 font-label text-[10px] text-foreground-400">
+                      <span className="shrink-0 font-label text-[10px] text-muted-foreground">
                         {ref.start}
                       </span>
                     </Link>
                     {episodeOfSeries ? (
-                      <p className="pl-6 font-label text-[10px] text-foreground-400">
+                      <p className="pl-6 font-label text-[10px] text-muted-foreground">
                         {episodeOfSeries.name} · 第 {video?.episode} 讲
                       </p>
                     ) : null}
@@ -131,10 +131,10 @@ export default function GraphInspector({
           )}
         </div>
 
-        <div className="mt-3 border-t border-foreground-950/10 pt-2.5">
-          <h3 className="font-heading text-[12px] text-foreground-950">关联知识点</h3>
+        <div className="mt-3 border-t border-border pt-2.5">
+          <h3 className="font-heading text-[12px] text-foreground">关联知识点</h3>
           {relatedPoints.length === 0 ? (
-            <p className="mt-1.5 text-[11px] text-foreground-400">
+            <p className="mt-1.5 text-[11px] text-muted-foreground">
               暂无关联，校验更多片段后自动生成。
             </p>
           ) : (
@@ -144,18 +144,18 @@ export default function GraphInspector({
                   <button
                     type="button"
                     onClick={() => onSelectPoint(item.id)}
-                    className="flex w-full cursor-pointer items-center gap-1.5 rounded-sm border border-foreground-950/10 px-1.5 py-1 text-left transition-colors hover:border-primary-300 hover:bg-background-100"
+                    className="flex w-full cursor-pointer items-center gap-1.5 rounded-sm border border-border px-1.5 py-1 text-left transition-colors hover:border-primary/35 hover:bg-muted"
                   >
                     <i
                       aria-hidden="true"
-                      className="ri-links-line text-[10px] leading-none text-primary-600"
+                      className="ri-links-line text-[10px] leading-none text-primary"
                     />
-                    <span className="min-w-0 flex-1 truncate text-[11px] text-foreground-800">
+                    <span className="min-w-0 flex-1 truncate text-[11px] text-foreground">
                       {item.name}
                     </span>
                     <i
                       aria-hidden="true"
-                      className="ri-arrow-right-s-line text-[10px] leading-none text-foreground-300"
+                      className="ri-arrow-right-s-line text-[10px] leading-none text-muted-foreground"
                     />
                   </button>
                 </li>
@@ -164,12 +164,12 @@ export default function GraphInspector({
           )}
         </div>
 
-        <p className="mt-3 font-label text-[10px] text-foreground-400">
+        <p className="mt-3 font-label text-[10px] text-muted-foreground">
           来源：{point.source} · 更新于 {point.updatedAt}
         </p>
       </div>
 
-      <footer className="flex flex-wrap items-center gap-1.5 border-t border-foreground-950/12 px-3 py-2.5">
+      <footer className="flex flex-wrap items-center gap-1.5 border-t border-border px-3 py-2.5">
         {point.status === "verified" ? (
           <button
             type="button"

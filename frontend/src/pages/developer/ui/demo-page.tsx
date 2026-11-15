@@ -33,8 +33,8 @@ const endpoints = [
 ];
 
 const methodTone: Record<string, string> = {
-  GET: "border-primary-200 bg-primary-50 text-primary-700",
-  POST: "border-accent-300 bg-accent-50 text-accent-900",
+  GET: "border-primary/35 bg-primary/10 text-primary",
+  POST: "border-notice/40 bg-notice/10 text-notice",
 };
 
 export default function Developer() {
@@ -83,29 +83,29 @@ export default function Developer() {
             <button
               type="button"
               onClick={() => notify("演示环境最多创建 2 个密钥", "info")}
-              className="cursor-pointer whitespace-nowrap text-xs text-primary-700 hover:text-primary-800"
+              className="cursor-pointer whitespace-nowrap text-xs text-primary hover:text-primary"
             >
               + 新建密钥
             </button>
           }
           bodyClassName="p-0 md:p-0"
         >
-          <ul className="divide-y divide-foreground-950/10">
+          <ul className="divide-y divide-border">
             {apiKeys.map((item) => {
               const visible = revealed.includes(item.id);
               return (
                 <li key={item.id} className="px-4 py-3.5 md:px-5">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-sm text-foreground-900">{item.name}</p>
-                    <span className="rounded border border-foreground-950/15 bg-background-100 px-1.5 py-0.5 text-[11px] text-foreground-600">
+                    <p className="text-sm text-foreground">{item.name}</p>
+                    <span className="rounded border border-border bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
                       {item.scope}
                     </span>
-                    <span className="ml-auto font-label text-[11px] text-foreground-400">
+                    <span className="ml-auto font-label text-[11px] text-muted-foreground">
                       创建于 {item.createdAt}
                     </span>
                   </div>
                   <div className="mt-2.5 flex items-center gap-2">
-                    <code className="min-w-0 flex-1 truncate rounded-lg border border-foreground-950/15 bg-background-100 px-2.5 py-2 font-mono text-[12px] text-foreground-700">
+                    <code className="min-w-0 flex-1 truncate rounded-lg border border-border bg-muted px-2.5 py-2 font-mono text-[12px] text-foreground">
                       {visible ? item.key : maskKey(item.key)}
                     </code>
                     <button
@@ -134,17 +134,17 @@ export default function Developer() {
                       onClick={() => setRegenerating(item)}
                       aria-label="重新生成密钥"
                       title="重新生成"
-                      className={`${iconButton} hover:border-secondary-300 hover:text-secondary-700`}
+                      className={`${iconButton} hover:border-border hover:text-muted-foreground`}
                     >
                       <i aria-hidden="true" className="ri-refresh-line text-sm leading-none" />
                     </button>
                   </div>
-                  <p className="mt-2 text-[11px] text-foreground-400">累计调用 {item.calls} 次</p>
+                  <p className="mt-2 text-[11px] text-muted-foreground">累计调用 {item.calls} 次</p>
                 </li>
               );
             })}
           </ul>
-          <div className="border-t border-foreground-950/10 bg-background-100/60 px-4 py-2.5 text-[11px] leading-relaxed text-foreground-500 md:px-5">
+          <div className="border-t border-border bg-muted/60 px-4 py-2.5 text-[11px] leading-relaxed text-muted-foreground md:px-5">
             这里展示的 demo_ 密钥均为演示值，不具有 API 访问权限；可体验显示、复制与重置交互。
           </div>
         </Panel>
@@ -175,14 +175,14 @@ export default function Developer() {
             ].map((item) => (
               <li
                 key={item.title}
-                className="flex gap-2.5 rounded-lg border border-foreground-950/10 px-3 py-2.5"
+                className="flex gap-2.5 rounded-lg border border-border px-3 py-2.5"
               >
-                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded bg-primary-50 text-primary-700">
+                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded bg-primary/10 text-primary">
                   <i aria-hidden="true" className={`${item.icon} text-xs leading-none`} />
                 </span>
                 <div className="min-w-0">
-                  <p className="text-xs text-foreground-900">{item.title}</p>
-                  <p className="mt-0.5 text-[11px] leading-relaxed text-foreground-500">
+                  <p className="text-xs text-foreground">{item.title}</p>
+                  <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
                     {item.desc}
                   </p>
                 </div>
@@ -200,7 +200,7 @@ export default function Developer() {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-left">
             <thead>
-              <tr className="border-b border-foreground-950/10 text-[12px] text-foreground-500">
+              <tr className="border-b border-border text-[12px] text-muted-foreground">
                 <th className="px-4 py-2.5 font-normal md:px-5">方法</th>
                 <th className="px-3 py-2.5 font-normal">路径</th>
                 <th className="px-3 py-2.5 font-normal">说明</th>
@@ -211,7 +211,7 @@ export default function Developer() {
               {endpoints.map((item) => (
                 <tr
                   key={item.path}
-                  className="border-b border-foreground-950/10 last:border-0 hover:bg-background-100/60"
+                  className="border-b border-border last:border-0 hover:bg-muted/60"
                 >
                   <td className="px-4 py-2.5 md:px-5">
                     <span
@@ -220,11 +220,11 @@ export default function Developer() {
                       {item.method}
                     </span>
                   </td>
-                  <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[12px] text-foreground-800">
+                  <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[12px] text-foreground">
                     {item.path}
                   </td>
-                  <td className="px-3 py-2.5 text-xs text-foreground-600">{item.desc}</td>
-                  <td className="whitespace-nowrap px-4 py-2.5 text-right font-label text-[12px] text-foreground-500 md:px-5">
+                  <td className="px-3 py-2.5 text-xs text-muted-foreground">{item.desc}</td>
+                  <td className="whitespace-nowrap px-4 py-2.5 text-right font-label text-[12px] text-muted-foreground md:px-5">
                     {item.quota}
                   </td>
                 </tr>
@@ -236,23 +236,23 @@ export default function Developer() {
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_1.15fr]">
         <Panel title="我上架的应用" subtitle="版本审核与灰度状态" bodyClassName="p-0 md:p-0">
-          <ul className="divide-y divide-foreground-950/10">
+          <ul className="divide-y divide-border">
             {myApps.map((app, index) => (
               <li key={app.id} className="flex items-center gap-3 px-4 py-3 md:px-5">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-background-100 text-foreground-700">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
                   <i aria-hidden="true" className={`${app.icon} text-base leading-none`} />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm text-foreground-900">{app.name}</p>
-                  <p className="mt-0.5 text-[11px] text-foreground-500">
+                  <p className="truncate text-sm text-foreground">{app.name}</p>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">
                     v{app.version} · {app.price}
                   </p>
                 </div>
                 <span
                   className={`whitespace-nowrap rounded border px-2 py-0.5 text-[11px] ${
                     index === 0
-                      ? "border-accent-300 bg-accent-50 text-accent-900"
-                      : "border-primary-200 bg-primary-50 text-primary-700"
+                      ? "border-notice/40 bg-notice/10 text-notice"
+                      : "border-primary/35 bg-primary/10 text-primary"
                   }`}
                 >
                   {index === 0 ? "审核中" : "已上架"}
@@ -260,7 +260,7 @@ export default function Developer() {
               </li>
             ))}
           </ul>
-          <div className="border-t border-foreground-950/10 px-4 py-3 md:px-5">
+          <div className="border-t border-border px-4 py-3 md:px-5">
             <button
               type="button"
               onClick={() => notify("上架申请需要接入后端与开发者资质审核", "info")}
@@ -282,26 +282,26 @@ export default function Developer() {
             ].map((item) => (
               <li
                 key={`${item.app}-${item.time}`}
-                className="flex flex-wrap items-center gap-2 rounded-lg border border-foreground-950/10 px-3 py-2"
+                className="flex flex-wrap items-center gap-2 rounded-lg border border-border px-3 py-2"
               >
-                <span className="text-[12px] text-foreground-800">{item.app}</span>
-                <code className="min-w-0 flex-1 truncate font-mono text-[11px] text-foreground-500">
+                <span className="text-[12px] text-foreground">{item.app}</span>
+                <code className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted-foreground">
                   {item.path}
                 </code>
                 <span
-                  className={`font-label text-[11px] ${item.status === 200 ? "text-primary-700" : "text-secondary-700"}`}
+                  className={`font-label text-[11px] ${item.status === 200 ? "text-primary" : "text-muted-foreground"}`}
                 >
                   {item.status}
                 </span>
-                <span className="whitespace-nowrap text-[11px] text-foreground-400">
+                <span className="whitespace-nowrap text-[11px] text-muted-foreground">
                   {item.time}
                 </span>
               </li>
             ))}
           </ul>
-          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-background-100 px-3 py-2">
+          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-muted px-3 py-2">
             <TierPill tier="research" />
-            <p className="text-[11px] leading-relaxed text-foreground-500">
+            <p className="text-[11px] leading-relaxed text-muted-foreground">
               研究级素材的调用需要额外授权，第三方应用默认不可访问。
             </p>
           </div>
@@ -332,15 +332,15 @@ export default function Developer() {
         }
       >
         {regenerating ? (
-          <div className="rounded-lg border border-foreground-950/15 bg-background-100 px-3.5 py-3">
-            <p className="text-sm text-foreground-900">{regenerating.name}</p>
-            <p className="mt-1 text-[12px] text-foreground-500">{regenerating.scope}</p>
+          <div className="rounded-lg border border-border bg-muted px-3.5 py-3">
+            <p className="text-sm text-foreground">{regenerating.name}</p>
+            <p className="mt-1 text-[12px] text-muted-foreground">{regenerating.scope}</p>
           </div>
         ) : null}
       </Modal>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-foreground-950/15 bg-background-50 px-4 py-3">
-        <p className="text-xs text-foreground-500">需要完整的接口文档与 SDK 示例？</p>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border bg-background px-4 py-3">
+        <p className="text-xs text-muted-foreground">需要完整的接口文档与 SDK 示例？</p>
         <button
           type="button"
           onClick={() => notify("文档站点将在接入后端后开放", "info")}

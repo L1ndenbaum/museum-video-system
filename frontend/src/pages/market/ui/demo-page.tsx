@@ -63,21 +63,21 @@ export default function Market() {
         ].map((item) => (
           <div
             key={item.label}
-            className="flex items-center gap-3 rounded-xl border border-foreground-950/15 bg-background-50 px-4 py-3"
+            className="flex items-center gap-3 rounded-xl border border-border bg-background px-4 py-3"
           >
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-50 text-primary-700">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
               <i aria-hidden="true" className={`${item.icon} text-sm leading-none`} />
             </span>
             <div className="min-w-0">
-              <p className="text-[12px] text-foreground-500">{item.label}</p>
-              <p className="mt-0.5 truncate font-label text-sm text-foreground-950">{item.value}</p>
+              <p className="text-[12px] text-muted-foreground">{item.label}</p>
+              <p className="mt-0.5 truncate font-label text-sm text-foreground">{item.value}</p>
             </div>
           </div>
         ))}
       </div>
 
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-wrap items-center gap-1 rounded border border-foreground-950/15 bg-background-50 p-1">
+        <div className="flex flex-wrap items-center gap-1 rounded border border-border bg-background p-1">
           {categories.map((item) => (
             <button
               key={item}
@@ -85,8 +85,8 @@ export default function Market() {
               onClick={() => setCategory(item)}
               className={`cursor-pointer whitespace-nowrap rounded px-3.5 py-1.5 text-xs transition-colors ${
                 category === item
-                  ? "bg-foreground-950 text-background-50"
-                  : "text-foreground-600 hover:text-foreground-950"
+                  ? "bg-inverse text-inverse-foreground"
+                  : "text-muted-foreground hover:text-foreground"
               }`}
             >
               {item}
@@ -96,7 +96,7 @@ export default function Market() {
         <div className="relative w-full lg:w-64">
           <i
             aria-hidden="true"
-            className="ri-search-line pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-base leading-none text-foreground-400"
+            className="ri-search-line pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-base leading-none text-muted-foreground"
           />
           <input
             type="search"
@@ -120,30 +120,28 @@ export default function Market() {
           {filtered.map((app) => (
             <article
               key={app.id}
-              className="flex flex-col rounded-xl border border-foreground-950/15 bg-background-50 p-4 transition-shadow hover:shadow-md"
+              className="flex flex-col rounded-xl border border-border bg-background p-4 transition-shadow hover:shadow-md"
             >
               <div className="flex items-start gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-foreground-950/10 bg-background-100 text-foreground-800">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-foreground">
                   <i aria-hidden="true" className={`${app.icon} text-lg leading-none`} />
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <h3 className="truncate font-heading text-sm text-foreground-950">
-                      {app.name}
-                    </h3>
+                    <h3 className="truncate font-heading text-sm text-foreground">{app.name}</h3>
                     {app.installed ? (
-                      <span className="shrink-0 rounded bg-primary-50 px-1.5 py-0.5 text-[11px] text-primary-700">
+                      <span className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-[11px] text-primary">
                         已启用
                       </span>
                     ) : null}
                   </div>
-                  <p className="mt-0.5 text-[11px] text-foreground-500">
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">
                     {app.category} · v{app.version}
                   </p>
                 </div>
               </div>
 
-              <p className="mt-3 line-clamp-3 text-xs leading-relaxed text-foreground-600">
+              <p className="mt-3 line-clamp-3 text-xs leading-relaxed text-muted-foreground">
                 {app.desc}
               </p>
 
@@ -151,17 +149,17 @@ export default function Market() {
                 {app.capabilities.map((cap) => (
                   <span
                     key={cap}
-                    className="rounded bg-background-100 px-1.5 py-0.5 text-[11px] text-foreground-600"
+                    className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground"
                   >
                     {cap}
                   </span>
                 ))}
               </div>
 
-              <div className="mt-4 flex items-center justify-between gap-2 border-t border-foreground-950/10 pt-3">
+              <div className="mt-4 flex items-center justify-between gap-2 border-t border-border pt-3">
                 <div className="min-w-0">
-                  <p className="truncate font-label text-xs text-foreground-900">{app.price}</p>
-                  <p className="truncate text-[11px] text-foreground-400">{app.publisher}</p>
+                  <p className="truncate font-label text-xs text-foreground">{app.price}</p>
+                  <p className="truncate text-[11px] text-muted-foreground">{app.publisher}</p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
                   <button
@@ -177,7 +175,7 @@ export default function Market() {
                     onClick={() => toggleApp(app.id)}
                     className={
                       app.installed
-                        ? "cursor-pointer whitespace-nowrap rounded-lg border border-foreground-950/15 bg-background-50 px-2.5 py-1.5 text-[12px] text-foreground-600 transition-colors hover:border-secondary-300 hover:text-secondary-700"
+                        ? "cursor-pointer whitespace-nowrap rounded-lg border border-border bg-background px-2.5 py-1.5 text-[12px] text-muted-foreground transition-colors hover:border-border hover:text-muted-foreground"
                         : `${primaryButton} px-2.5 py-1.5 text-[12px]`
                     }
                   >
@@ -190,13 +188,13 @@ export default function Market() {
         </div>
       )}
 
-      <div className="rounded-xl border border-dashed border-foreground-950/15 bg-background-50 px-4 py-4">
+      <div className="rounded-xl border border-dashed border-border bg-background px-4 py-4">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="min-w-0">
-            <p className="font-heading text-sm text-foreground-950">
+            <p className="font-heading text-sm text-foreground">
               应用由第三方厂商上架，馆方可按部门授权
             </p>
-            <p className="mt-1 text-xs leading-relaxed text-foreground-500">
+            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
               第三方只能流式调用播放链接，无法下载原始高清母带；所有调用都记录在审计日志中。
             </p>
           </div>
@@ -239,37 +237,37 @@ export default function Market() {
       >
         {liveDetail ? (
           <div className="space-y-3.5">
-            <p className="text-xs leading-relaxed text-foreground-700">{liveDetail.desc}</p>
+            <p className="text-xs leading-relaxed text-foreground">{liveDetail.desc}</p>
             <div className="grid grid-cols-2 gap-2">
-              <div className="rounded-lg bg-background-100 px-3 py-2">
-                <p className="text-[11px] text-foreground-500">订阅价格</p>
-                <p className="mt-1 font-label text-xs text-foreground-900">{liveDetail.price}</p>
+              <div className="rounded-lg bg-muted px-3 py-2">
+                <p className="text-[11px] text-muted-foreground">订阅价格</p>
+                <p className="mt-1 font-label text-xs text-foreground">{liveDetail.price}</p>
               </div>
-              <div className="rounded-lg bg-background-100 px-3 py-2">
-                <p className="text-[11px] text-foreground-500">调用量</p>
-                <p className="mt-1 font-label text-xs text-foreground-900">
+              <div className="rounded-lg bg-muted px-3 py-2">
+                <p className="text-[11px] text-muted-foreground">调用量</p>
+                <p className="mt-1 font-label text-xs text-foreground">
                   {liveDetail.calls || "尚未产生调用"}
                 </p>
               </div>
             </div>
             <div>
-              <p className="text-[12px] text-foreground-500">调用的底座能力</p>
+              <p className="text-[12px] text-muted-foreground">调用的底座能力</p>
               <ul className="mt-2 space-y-1.5">
                 {liveDetail.capabilities.map((cap) => (
                   <li
                     key={cap}
-                    className="flex items-center gap-2 rounded-lg border border-foreground-950/10 px-2.5 py-1.5 text-[12px] text-foreground-700"
+                    className="flex items-center gap-2 rounded-lg border border-border px-2.5 py-1.5 text-[12px] text-foreground"
                   >
                     <i
                       aria-hidden="true"
-                      className="ri-checkbox-circle-line text-sm leading-none text-primary-600"
+                      className="ri-checkbox-circle-line text-sm leading-none text-primary"
                     />
                     {cap}
                   </li>
                 ))}
               </ul>
             </div>
-            <p className="rounded-lg border border-foreground-950/10 bg-background-100/70 px-3 py-2 text-[11px] leading-relaxed text-foreground-500">
+            <p className="rounded-lg border border-border bg-muted/70 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
               启用后应用会出现在左侧菜单中，馆员无需二次登录即可使用；第三方仅能获取流式播放地址。
             </p>
           </div>

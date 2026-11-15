@@ -46,32 +46,32 @@ export default function TranscriptDrawer({
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-foreground-950/40" />
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-inverse/40" />
         <Dialog.Content
           {...focus}
           aria-describedby={undefined}
-          className="fixed inset-y-0 right-0 z-50 flex h-full w-full max-w-xl flex-col border-l border-foreground-950/15 bg-background-50 shadow-2xl"
+          className="fixed inset-y-0 right-0 z-50 flex h-full w-full max-w-xl flex-col border-l border-border bg-background shadow-2xl"
         >
-          <header className="flex items-start justify-between gap-4 border-b border-foreground-950/10 px-4 py-3.5 md:px-5">
+          <header className="flex items-start justify-between gap-4 border-b border-border px-4 py-3.5 md:px-5">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <p className="font-label text-[11px] uppercase tracking-[0.22em] text-foreground-400">
+                <p className="font-label text-[11px] uppercase tracking-[0.22em] text-muted-foreground">
                   Transcript
                 </p>
                 {correctionCount > 0 ? (
-                  <span className="whitespace-nowrap rounded border border-accent-300 bg-accent-50 px-1.5 py-0.5 text-[11px] text-accent-900">
+                  <span className="whitespace-nowrap rounded border border-notice/40 bg-notice/10 px-1.5 py-0.5 text-[11px] text-notice">
                     {correctionCount} 处待确认
                   </span>
                 ) : (
-                  <span className="whitespace-nowrap rounded border border-primary-200 bg-primary-50 px-1.5 py-0.5 text-[11px] text-primary-700">
+                  <span className="whitespace-nowrap rounded border border-primary/35 bg-primary/10 px-1.5 py-0.5 text-[11px] text-primary">
                     已校对
                   </span>
                 )}
               </div>
-              <Dialog.Title className="mt-1.5 truncate font-heading text-[0.95rem] text-foreground-950">
+              <Dialog.Title className="mt-1.5 truncate font-heading text-[0.95rem] text-foreground">
                 {title} · 逐字稿
               </Dialog.Title>
-              <p className="mt-1 text-[12px] leading-relaxed text-foreground-500">
+              <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">
                 逐字稿是摘要、标签与切片的原料。改错别字、核对生僻字都在这里完成。
               </p>
             </div>
@@ -79,23 +79,23 @@ export default function TranscriptDrawer({
               type="button"
               onClick={onClose}
               aria-label="关闭"
-              className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md border border-foreground-950/15 bg-background-50 text-foreground-600 transition-colors hover:bg-background-100"
+              className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border bg-background text-muted-foreground transition-colors hover:bg-muted"
             >
               <i aria-hidden="true" className="ri-close-line text-base leading-none" />
             </button>
           </header>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-foreground-950/10 bg-background-100/60 px-4 py-2 md:px-5">
-            <p className="font-label text-[12px] text-foreground-500">
-              {lines.length} 段 · 已选{" "}
-              <span className="text-foreground-900">{selectedIds.length}</span> 段
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/60 px-4 py-2 md:px-5">
+            <p className="font-label text-[12px] text-muted-foreground">
+              {lines.length} 段 · 已选 <span className="text-foreground">{selectedIds.length}</span>{" "}
+              段
             </p>
             <div className="flex items-center gap-2">
               {correctionCount > 0 ? (
                 <button
                   type="button"
                   onClick={onConfirmAll}
-                  className="cursor-pointer whitespace-nowrap rounded-md border border-accent-300 bg-accent-50 px-2 py-1 text-[12px] text-accent-900 transition-colors hover:bg-accent-100"
+                  className="cursor-pointer whitespace-nowrap rounded-md border border-notice/40 bg-notice/10 px-2 py-1 text-[12px] text-notice transition-colors hover:bg-notice/10"
                 >
                   确认全部修正（{correctionCount}）
                 </button>
@@ -104,7 +104,7 @@ export default function TranscriptDrawer({
                 type="button"
                 onClick={onClear}
                 disabled={selectedIds.length === 0}
-                className="cursor-pointer whitespace-nowrap rounded-md border border-foreground-950/15 bg-background-50 px-2 py-1 text-[12px] text-foreground-600 transition-colors hover:bg-background-100 disabled:cursor-not-allowed disabled:opacity-50"
+                className="cursor-pointer whitespace-nowrap rounded-md border border-border bg-background px-2 py-1 text-[12px] text-muted-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
               >
                 清空
               </button>
@@ -123,8 +123,10 @@ export default function TranscriptDrawer({
             />
           </div>
 
-          <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-foreground-950/10 px-4 py-3 md:px-5">
-            <p className="text-[12px] text-foreground-500">勾选连续几段，即可截取为一条知识切片</p>
+          <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-3 md:px-5">
+            <p className="text-[12px] text-muted-foreground">
+              勾选连续几段，即可截取为一条知识切片
+            </p>
             <div className="flex items-center gap-2">
               <button type="button" onClick={onClose} className={ghostButton}>
                 收起

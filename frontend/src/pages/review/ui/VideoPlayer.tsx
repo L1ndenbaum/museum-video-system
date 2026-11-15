@@ -27,7 +27,7 @@ export default function VideoPlayer({
   });
 
   return (
-    <section className="overflow-hidden rounded-xl border border-background-300 bg-foreground-950">
+    <section className="overflow-hidden rounded-xl border border-border bg-inverse">
       <div className="relative aspect-video w-full">
         <img
           src={video.cover}
@@ -35,13 +35,13 @@ export default function VideoPlayer({
           title={`${video.title} 视频预览`}
           className="h-full w-full object-cover object-top opacity-90"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-foreground-950 via-foreground-950/25 to-foreground-950/10" />
+        <div className="absolute inset-0 bg-gradient-to-t from-inverse via-inverse/25 to-inverse/10" />
 
         <div className="absolute left-4 top-4 flex flex-wrap items-center gap-2">
-          <span className="rounded border border-background-50/25 bg-foreground-950/50 px-2 py-0.5 font-label text-[10px] text-background-50/80 backdrop-blur">
+          <span className="rounded border border-inverse-foreground/25 bg-inverse/50 px-2 py-0.5 font-label text-[10px] text-inverse-foreground/80 backdrop-blur">
             {video.id}
           </span>
-          <span className="rounded border border-background-50/25 bg-foreground-950/50 px-2 py-0.5 font-label text-[10px] text-background-50/80 backdrop-blur">
+          <span className="rounded border border-inverse-foreground/25 bg-inverse/50 px-2 py-0.5 font-label text-[10px] text-inverse-foreground/80 backdrop-blur">
             {formatDuration(video.duration)}
           </span>
         </div>
@@ -50,7 +50,7 @@ export default function VideoPlayer({
           type="button"
           onClick={onToggle}
           aria-label={playing ? "暂停预览" : "播放预览"}
-          className="absolute left-1/2 top-1/2 flex h-14 w-14 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-background-50/40 bg-foreground-950/40 text-background-50 backdrop-blur transition-transform hover:scale-105"
+          className="absolute left-1/2 top-1/2 flex h-14 w-14 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-inverse-foreground/40 bg-inverse/40 text-inverse-foreground backdrop-blur transition-transform hover:scale-105"
         >
           <i
             aria-hidden="true"
@@ -59,8 +59,10 @@ export default function VideoPlayer({
         </button>
 
         <div className="absolute inset-x-4 bottom-4">
-          <p className="mb-2 text-[11px] text-background-50/70">演示播放器 · 静态封面与时间轴</p>
-          <p className="mb-2 truncate font-heading text-sm text-background-50 md:text-base">
+          <p className="mb-2 text-[11px] text-inverse-foreground/70">
+            演示播放器 · 静态封面与时间轴
+          </p>
+          <p className="mb-2 truncate font-heading text-sm text-inverse-foreground md:text-base">
             {video.title}
           </p>
           <input
@@ -71,19 +73,19 @@ export default function VideoPlayer({
             step={1}
             value={currentSeconds}
             onChange={(event) => onSeek(Number(event.target.value))}
-            className="block h-2 w-full accent-accent-400"
+            className="block h-2 w-full accent-notice"
           />
-          <div className="mt-1.5 flex items-center justify-between font-label text-[10px] text-background-50/70">
+          <div className="mt-1.5 flex items-center justify-between font-label text-[10px] text-inverse-foreground/70">
             <span>{formatDuration(currentSeconds)}</span>
             <span>{formatDuration(video.duration)}</span>
           </div>
         </div>
       </div>
 
-      <div className="border-t border-background-50/10 px-4 py-3">
+      <div className="border-t border-inverse-foreground/10 px-4 py-3">
         <div className="flex items-center justify-between">
-          <p className="text-[11px] text-background-50/55">演示片段时间轴</p>
-          <p className="font-label text-[10px] text-background-50/40">
+          <p className="text-[11px] text-inverse-foreground/65">演示片段时间轴</p>
+          <p className="font-label text-[10px] text-inverse-foreground/65">
             {segmentCount > 0 ? `${segmentCount} 个知识片段` : "等待转写完成"}
           </p>
         </div>
@@ -98,8 +100,8 @@ export default function VideoPlayer({
                   onClick={() => onSeek(segment.start)}
                   className={`cursor-pointer whitespace-nowrap rounded border px-2 py-1 font-label text-[10px] transition-colors ${
                     isActive
-                      ? "border-accent-400/60 bg-accent-500/20 text-accent-200"
-                      : "border-background-50/15 bg-background-50/5 text-background-50/60 hover:border-background-50/30 hover:text-background-50/90"
+                      ? "border-notice/60 bg-notice/20 text-inverse-foreground"
+                      : "border-inverse-foreground/15 bg-inverse-foreground/5 text-inverse-foreground/60 hover:border-inverse-foreground/30 hover:text-inverse-foreground/90"
                   }`}
                 >
                   第 {segment.index + 1} 段 · {formatDuration(segment.start)}
@@ -108,7 +110,7 @@ export default function VideoPlayer({
             })}
           </div>
         ) : (
-          <p className="mt-2 rounded border border-dashed border-background-50/15 px-2.5 py-2 text-[11px] text-background-50/45">
+          <p className="mt-2 rounded border border-dashed border-inverse-foreground/15 px-2.5 py-2 text-[11px] text-inverse-foreground/65">
             该视频仍在转写，完成后会自动按语义转折拆分为 8–10 个片段。
           </p>
         )}

@@ -4,6 +4,7 @@ import {
   flattenEnvelopeResponse,
   http as sdkHttp,
   type HttpRequestOptions,
+  type SseOptions,
 } from "@stellarmesh/sdk";
 
 import { loginLocation, sessionChangeKey } from "@/shared/lib/session";
@@ -33,6 +34,12 @@ const client = sdkHttp
   });
 
 export const http = {
+  sse: {
+    post<TBody>(url: string) {
+      const request = client.sse.post<unknown>(url);
+      return ({ body }: { body: TBody }, options?: SseOptions) => request(body, options);
+    },
+  },
   post<TRequest, TResponse>(url: string) {
     const request = client.post<unknown, TResponse>(url);
     // SDK 接受裸 DTO；项目只在调用侧提供 { body } 结构，不改变 HTTP 请求体。

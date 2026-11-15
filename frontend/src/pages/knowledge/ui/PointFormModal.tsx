@@ -150,13 +150,13 @@ function PointFormModalForm({
             placeholder="例如：范线是外范接缝在器物表面留下的凸起，不是瑕疵，而是判断铸造工序的依据。"
             className={`${inputClass} resize-none leading-relaxed`}
           />
-          <span className="mt-1 block text-right font-label text-[11px] text-foreground-400">
+          <span className="mt-1 block text-right font-label text-[11px] text-muted-foreground">
             {definition.length} / 500
           </span>
         </Field>
 
         <div>
-          <p className="mb-1.5 text-xs font-medium text-foreground-700">标准标签</p>
+          <p className="mb-1.5 text-xs font-medium text-foreground">标准标签</p>
           <div className="flex flex-wrap gap-1">
             {tagDimensions.map((dimension) => (
               <button
@@ -165,8 +165,8 @@ function PointFormModalForm({
                 onClick={() => setDimensionId(dimension.id)}
                 className={`cursor-pointer whitespace-nowrap rounded-md border px-2 py-1 text-[11px] transition-colors ${
                   dimension.id === dimensionId
-                    ? "border-primary-300 bg-primary-50 text-primary-700"
-                    : "border-foreground-950/15 text-foreground-600 hover:bg-background-100"
+                    ? "border-primary/35 bg-primary/10 text-primary"
+                    : "border-border text-muted-foreground hover:bg-muted"
                 }`}
               >
                 {dimension.name}
@@ -175,7 +175,7 @@ function PointFormModalForm({
           </div>
           {activeDimension ? (
             <>
-              <p className="mt-1.5 text-[11px] leading-relaxed text-foreground-400">
+              <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
                 {activeDimension.hint}
               </p>
               <div className="mt-2 flex flex-wrap gap-1.5">
@@ -188,8 +188,8 @@ function PointFormModalForm({
                       onClick={() => toggleTag(value)}
                       className={`cursor-pointer whitespace-nowrap rounded border px-2 py-0.5 text-[11px] transition-colors ${
                         picked
-                          ? "border-primary-400 bg-primary-100 text-primary-800"
-                          : "border-foreground-950/15 bg-background-50 text-foreground-600 hover:bg-background-100"
+                          ? "border-primary/35 bg-primary/10 text-primary"
+                          : "border-border bg-background text-muted-foreground hover:bg-muted"
                       }`}
                     >
                       {value}
@@ -224,7 +224,7 @@ function PointFormModalForm({
                   key={tag}
                   type="button"
                   onClick={() => toggleTag(tag)}
-                  className="flex cursor-pointer items-center gap-1 rounded bg-background-100 px-1.5 py-0.5 text-[11px] text-foreground-700 transition-colors hover:bg-secondary-50 hover:text-secondary-700"
+                  className="flex cursor-pointer items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[11px] text-foreground transition-colors hover:bg-muted hover:text-muted-foreground"
                 >
                   {tag}
                   <i aria-hidden="true" className="ri-close-line text-[11px] leading-none" />
@@ -235,7 +235,7 @@ function PointFormModalForm({
         </div>
 
         {error ? (
-          <p className="rounded-lg border border-secondary-300 bg-secondary-50 px-3 py-2 text-xs text-secondary-700">
+          <p className="rounded-lg border border-border bg-muted px-3 py-2 text-xs text-muted-foreground">
             {error}
           </p>
         ) : null}

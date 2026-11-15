@@ -182,21 +182,23 @@ function ReviewSession({ videoId }: { videoId: string }) {
         }
       />
 
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-foreground-950/15 bg-background-50 px-4 py-2.5">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-background px-4 py-2.5">
         <StatusPill status={activeVideo.status} />
-        <span className="text-[12px] text-foreground-500">{tierMeta[activeVideo.tier].label}</span>
-        <span className="text-foreground-300">|</span>
-        <span className="text-[12px] text-foreground-500">
+        <span className="text-[12px] text-muted-foreground">
+          {tierMeta[activeVideo.tier].label}
+        </span>
+        <span className="text-muted-foreground">|</span>
+        <span className="text-[12px] text-muted-foreground">
           {activeSeries?.name ?? "未归入系列"} · 第 {activeVideo.episode} 讲 · 主讲{" "}
           {activeVideo.lecturer}
         </span>
-        <span className="text-foreground-300">|</span>
-        <span className="font-label text-[12px] text-foreground-500">
+        <span className="text-muted-foreground">|</span>
+        <span className="font-label text-[12px] text-muted-foreground">
           编目完整度 {activeVideo.catalogScore}%
         </span>
-        <span className="text-foreground-300">|</span>
+        <span className="text-muted-foreground">|</span>
         <span
-          className={`font-label text-[12px] ${summaryConfirmed[activeVideo.id] ? "text-primary-700" : "text-accent-800"}`}
+          className={`font-label text-[12px] ${summaryConfirmed[activeVideo.id] ? "text-primary" : "text-notice"}`}
         >
           摘要{summaryConfirmed[activeVideo.id] ? "已确认" : "待确认"}
         </span>
@@ -206,7 +208,7 @@ function ReviewSession({ videoId }: { videoId: string }) {
               <Link
                 key={topic.id}
                 to="/workbench/knowledge"
-                className="cursor-pointer whitespace-nowrap rounded border border-primary-200 bg-primary-50 px-1.5 py-0.5 text-[11px] text-primary-700 transition-colors hover:bg-primary-100"
+                className="cursor-pointer whitespace-nowrap rounded border border-primary/35 bg-primary/10 px-1.5 py-0.5 text-[11px] text-primary transition-colors hover:bg-primary/10"
               >
                 {topic.name}
               </Link>
@@ -225,35 +227,33 @@ function ReviewSession({ videoId }: { videoId: string }) {
             onSeek={(seconds) => setCurrentSeconds(seconds)}
           />
 
-          <section className="rounded-xl border border-foreground-950/15 bg-background-50 px-4 py-3.5 md:px-5">
+          <section className="rounded-xl border border-border bg-background px-4 py-3.5 md:px-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="font-label text-[12px] uppercase tracking-[0.18em] text-foreground-400">
+              <p className="font-label text-[12px] uppercase tracking-[0.18em] text-muted-foreground">
                 AI 处理记录
               </p>
-              <span className="font-label text-[11px] text-foreground-400">
+              <span className="font-label text-[11px] text-muted-foreground">
                 {activeVideo.updatedAt}
               </span>
             </div>
             <ul className="mt-2.5 space-y-2">
-              <li className="flex items-center gap-2 text-[11.5px] text-foreground-700">
-                <span className="flex h-5 w-5 items-center justify-center rounded bg-primary-50 text-primary-700">
+              <li className="flex items-center gap-2 text-[11.5px] text-foreground">
+                <span className="flex h-5 w-5 items-center justify-center rounded bg-primary/10 text-primary">
                   <i aria-hidden="true" className="ri-check-line text-[11px] leading-none" />
                 </span>
                 语音转写完成 · {lines.length} 段
               </li>
-              <li className="flex items-center gap-2 text-[11.5px] text-foreground-700">
-                <span className="flex h-5 w-5 items-center justify-center rounded bg-primary-50 text-primary-700">
+              <li className="flex items-center gap-2 text-[11.5px] text-foreground">
+                <span className="flex h-5 w-5 items-center justify-center rounded bg-primary/10 text-primary">
                   <i aria-hidden="true" className="ri-check-line text-[11px] leading-none" />
                 </span>
                 语义拆条完成 ·{" "}
                 {activeVideo.segments > 0 ? `${activeVideo.segments} 个片段` : "待拆条"}
               </li>
-              <li className="flex items-center gap-2 text-[11.5px] text-foreground-700">
+              <li className="flex items-center gap-2 text-[11.5px] text-foreground">
                 <span
                   className={`flex h-5 w-5 items-center justify-center rounded ${
-                    correctionCount > 0
-                      ? "bg-accent-50 text-accent-800"
-                      : "bg-primary-50 text-primary-700"
+                    correctionCount > 0 ? "bg-notice/10 text-notice" : "bg-primary/10 text-primary"
                   }`}
                 >
                   <i
@@ -269,16 +269,16 @@ function ReviewSession({ videoId }: { videoId: string }) {
               type="button"
               aria-label="打开逐字稿"
               onClick={() => setDrawerOpen(true)}
-              className="mt-3 flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-foreground-950/15 bg-background-100/70 px-3 py-2.5 text-left transition-colors hover:border-primary-300 hover:bg-primary-50/40"
+              className="mt-3 flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-border bg-muted/70 px-3 py-2.5 text-left transition-colors hover:border-primary/35 hover:bg-primary/10"
             >
               <span className="flex min-w-0 items-center gap-2">
                 <i
                   aria-hidden="true"
-                  className="ri-file-text-line text-sm leading-none text-primary-700"
+                  className="ri-file-text-line text-sm leading-none text-primary"
                 />
                 <span className="min-w-0">
-                  <span className="block truncate text-[12.5px] text-foreground-900">逐字稿</span>
-                  <span className="block text-[11px] text-foreground-500">
+                  <span className="block truncate text-[12.5px] text-foreground">逐字稿</span>
+                  <span className="block text-[11px] text-muted-foreground">
                     {lines.length} 段
                     {correctionCount > 0 ? ` · ${correctionCount} 处待确认` : " · 已校对"}
                   </span>
@@ -286,15 +286,15 @@ function ReviewSession({ videoId }: { videoId: string }) {
               </span>
               <i
                 aria-hidden="true"
-                className="ri-arrow-right-s-line text-base leading-none text-foreground-400"
+                className="ri-arrow-right-s-line text-base leading-none text-muted-foreground"
               />
             </button>
           </section>
         </div>
 
-        <section className="rounded-xl border border-foreground-950/15 bg-background-50">
-          <div className="border-b border-foreground-950/10 px-4 py-3.5 md:px-5">
-            <div className="inline-flex flex-wrap gap-1 rounded bg-background-100 p-1">
+        <section className="rounded-xl border border-border bg-background">
+          <div className="border-b border-border px-4 py-3.5 md:px-5">
+            <div className="inline-flex flex-wrap gap-1 rounded bg-muted p-1">
               {steps.map((step) => {
                 const active = activeStep === step.id;
                 return (
@@ -304,14 +304,14 @@ function ReviewSession({ videoId }: { videoId: string }) {
                     onClick={() => setActiveStep(step.id)}
                     className={`flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded px-3 py-1.5 text-[13px] transition-colors ${
                       active
-                        ? "bg-background-50 text-foreground-950 shadow-sm"
-                        : "text-foreground-500 hover:text-foreground-800"
+                        ? "bg-background text-foreground shadow-sm"
+                        : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
                     <i aria-hidden="true" className={`${step.icon} text-sm leading-none`} />
                     {step.label}
                     {step.id === "slices" && videoSlices.length > 0 ? (
-                      <span className="ml-0.5 rounded bg-primary-100 px-1.5 py-0.5 font-label text-[11px] text-primary-700">
+                      <span className="ml-0.5 rounded bg-primary/10 px-1.5 py-0.5 font-label text-[11px] text-primary">
                         {videoSlices.length}
                       </span>
                     ) : null}
@@ -320,10 +320,10 @@ function ReviewSession({ videoId }: { videoId: string }) {
               })}
             </div>
             <div className="mt-3">
-              <h2 className="font-heading text-[0.95rem] text-foreground-950">
+              <h2 className="font-heading text-[0.95rem] text-foreground">
                 {stepMeta[activeStep].title}
               </h2>
-              <p className="mt-1 text-[11.5px] leading-relaxed text-foreground-500">
+              <p className="mt-1 text-[11.5px] leading-relaxed text-muted-foreground">
                 {stepMeta[activeStep].subtitle}
               </p>
             </div>
@@ -366,8 +366,8 @@ function ReviewSession({ videoId }: { videoId: string }) {
           </div>
 
           {activeStep === "slices" ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-foreground-950/10 px-4 py-3 md:px-5">
-              <p className="text-[12px] text-foreground-500">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-3 md:px-5">
+              <p className="text-[12px] text-muted-foreground">
                 共 {videoSlices.length} 条切片，已挂载到知识体系
               </p>
               <button

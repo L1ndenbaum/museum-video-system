@@ -13,8 +13,8 @@ export default function BrandMark({ tone = "dark", size = "md" }: BrandMarkProps
       <span
         className={`${boxSize} flex items-center justify-center border ${
           isLight
-            ? "border-background-50/25 bg-background-50/10 text-background-50"
-            : "border-primary-600 bg-primary-600 text-background-50"
+            ? "border-inverse-foreground/25 bg-inverse-foreground/10 text-inverse-foreground"
+            : "border-primary bg-primary text-primary-foreground"
         }`}
       >
         <span className="font-heading text-base leading-none">藏</span>
@@ -22,14 +22,14 @@ export default function BrandMark({ tone = "dark", size = "md" }: BrandMarkProps
       <span className="flex flex-col leading-none">
         <span
           className={`font-heading ${wordSize} tracking-[0.12em] ${
-            isLight ? "text-background-50" : "text-foreground-950"
+            isLight ? "text-inverse-foreground" : "text-foreground"
           }`}
         >
           藏知
         </span>
         <span
           className={`mt-1 font-label text-[10px] tracking-[0.32em] ${
-            isLight ? "text-background-50/55" : "text-foreground-500"
+            isLight ? "text-inverse-foreground/65" : "text-muted-foreground"
           }`}
         >
           CANGZHI

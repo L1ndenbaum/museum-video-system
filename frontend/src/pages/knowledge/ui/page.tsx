@@ -13,7 +13,7 @@ function LivePage() {
       />
       <div className="grid gap-4 xl:grid-cols-[240px_1fr]">
         <Panel title="知识域">
-          <div className="py-12 text-center text-xs text-foreground-500">
+          <div className="py-12 text-center text-xs text-muted-foreground">
             <i className="ri-node-tree mb-4 block text-3xl" aria-hidden="true" />
             知识分类尚未配置
           </div>
@@ -27,7 +27,7 @@ function LivePage() {
         </Panel>
       </div>
       <Panel title="数据集就绪度">
-        <p className="text-sm text-foreground-500">等待知识点、标签与视频片段建立关联后评估。</p>
+        <p className="text-sm text-muted-foreground">等待知识点、标签与视频片段建立关联后评估。</p>
       </Panel>
     </div>
   );

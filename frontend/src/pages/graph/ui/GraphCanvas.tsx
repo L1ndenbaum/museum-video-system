@@ -13,9 +13,9 @@ type GraphCanvasProps = {
 };
 
 const pointTone: Record<string, string> = {
-  verified: "bg-primary-600",
-  reviewing: "bg-accent-500",
-  draft: "bg-foreground-300",
+  verified: "bg-primary",
+  reviewing: "bg-notice",
+  draft: "bg-border",
 };
 
 export default function GraphCanvas({
@@ -49,7 +49,7 @@ export default function GraphCanvas({
               fill="none"
               strokeWidth={active ? 1.6 : 1}
               strokeDasharray={active ? undefined : "3 3"}
-              className={`${faded ? "opacity-20" : active ? "opacity-100" : "opacity-70"} stroke-foreground-950/35 transition-opacity`}
+              className={`${faded ? "opacity-20" : active ? "opacity-100" : "opacity-70"} stroke-foreground/35 transition-opacity`}
             />
           );
         })}
@@ -65,7 +65,7 @@ export default function GraphCanvas({
                   fill="none"
                   strokeWidth={active ? 1.8 : 1.2}
                   strokeDasharray="5 4"
-                  className={`${faded ? "opacity-10" : active ? "opacity-90" : "opacity-45"} stroke-primary-600 transition-opacity`}
+                  className={`${faded ? "opacity-10" : active ? "opacity-90" : "opacity-45"} stroke-primary transition-opacity`}
                 />
               );
             })
@@ -92,12 +92,12 @@ export default function GraphCanvas({
                 event.stopPropagation();
                 onSelect(node.id);
               }}
-              className={`${base} flex h-9 w-[150px] items-center gap-2 rounded-sm border border-foreground-950 bg-foreground-950 px-2.5 text-left ${
+              className={`${base} flex h-9 w-[150px] items-center gap-2 rounded-sm border border-foreground bg-inverse px-2.5 text-left ${
                 faded ? "opacity-25" : "opacity-100"
-              } ${active ? "ring-2 ring-primary-500/40" : ""} hover:bg-foreground-900`}
+              } ${active ? "ring-2 ring-primary/40" : ""} hover:bg-inverse`}
             >
-              <span className="h-3.5 w-[3px] shrink-0 bg-primary-500" />
-              <span className="min-w-0 flex-1 truncate font-heading text-[12.5px] text-background-50">
+              <span className="h-3.5 w-[3px] shrink-0 bg-primary" />
+              <span className="min-w-0 flex-1 truncate font-heading text-[12.5px] text-inverse-foreground">
                 {node.label}
               </span>
             </button>
@@ -115,16 +115,16 @@ export default function GraphCanvas({
                 event.stopPropagation();
                 onSelect(node.id);
               }}
-              className={`${base} flex h-8 w-[128px] items-center gap-1.5 rounded-sm border bg-background-50 px-2 text-left ${
+              className={`${base} flex h-8 w-[128px] items-center gap-1.5 rounded-sm border bg-background px-2 text-left ${
                 active
-                  ? "border-primary-600 bg-primary-50 ring-2 ring-primary-500/25"
-                  : "border-foreground-950/30 hover:border-foreground-950/60"
+                  ? "border-primary bg-primary/10 ring-2 ring-primary/25"
+                  : "border-foreground/30 hover:border-foreground/60"
               } ${faded ? "opacity-25" : "opacity-100"}`}
             >
               <span
-                className={`h-1.5 w-1.5 shrink-0 ${active ? "bg-primary-600" : "bg-foreground-400"}`}
+                className={`h-1.5 w-1.5 shrink-0 ${active ? "bg-primary" : "bg-muted-foreground"}`}
               />
-              <span className="min-w-0 flex-1 truncate text-[11px] text-foreground-800">
+              <span className="min-w-0 flex-1 truncate text-[11px] text-foreground">
                 {node.label}
               </span>
             </button>
@@ -142,14 +142,14 @@ export default function GraphCanvas({
               event.stopPropagation();
               onSelect(node.id);
             }}
-            className={`${base} flex h-[26px] w-[104px] items-center gap-1.5 rounded-sm border bg-background-50 px-1.5 text-left ${
+            className={`${base} flex h-[26px] w-[104px] items-center gap-1.5 rounded-sm border bg-background px-1.5 text-left ${
               active
-                ? "border-primary-600 bg-primary-50 ring-2 ring-primary-500/25"
-                : "border-foreground-950/20 hover:border-foreground-950/45"
+                ? "border-primary bg-primary/10 ring-2 ring-primary/25"
+                : "border-border hover:border-foreground/45"
             } ${faded ? "opacity-25" : "opacity-100"}`}
           >
             <span className={`h-2.5 w-[2px] shrink-0 ${pointTone[status]}`} />
-            <span className="min-w-0 flex-1 truncate text-[10.5px] leading-none text-foreground-800">
+            <span className="min-w-0 flex-1 truncate text-[10.5px] leading-none text-foreground">
               {node.label}
             </span>
           </button>

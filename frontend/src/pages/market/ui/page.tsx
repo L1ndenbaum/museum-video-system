@@ -13,8 +13,8 @@ function LivePage() {
       />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {["展陈与导览", "新媒体传播", "社教研学", "文创与商业"].map((name, i) => (
-          <div key={name} className="border border-foreground-950/15 bg-background-50 p-5">
-            <span className="font-label text-xs text-primary-700">0{i + 1}</span>
+          <div key={name} className="border border-border bg-background p-5">
+            <span className="font-label text-xs text-primary">0{i + 1}</span>
             <h2 className="mt-3 text-base">{name}</h2>
           </div>
         ))}

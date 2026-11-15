@@ -92,7 +92,7 @@ function ClipPlayer({
           autoPlay={autoPlay}
           playsInline
           aria-label="片段播放器"
-          className="aspect-video w-full bg-black"
+          className="aspect-video w-full bg-inverse"
           onLoadedMetadata={(e) => {
             e.currentTarget.currentTime = ticket.start_ms / 1000;
           }}
@@ -117,7 +117,7 @@ function ClipPlayer({
       )}
       <p className="mt-3 text-sm">{hit.summary}</p>
       {hit.transcript && (
-        <blockquote className="mt-3 border-l-2 border-primary-300 pl-3 text-sm">
+        <blockquote className="mt-3 border-l-2 border-primary/35 pl-3 text-sm">
           {" "}
           {hit.transcript}{" "}
         </blockquote>
@@ -162,7 +162,7 @@ function SegmentSearch({ select }: { select: (hit: SegmentHit) => void }) {
       </Panel>
       {hits.data && hits.data.items.length > 0 && (
         <Panel title="相关片段" subtitle={`按内容相关度排序 · ${hits.data.items.length} 条`}>
-          <ol className="divide-y divide-foreground-950/10">
+          <ol className="divide-y divide-border">
             {hits.data.items.map((hit) => (
               <li key={hit.id} className="space-y-2 py-4">
                 <div className="flex items-center justify-between gap-3">
@@ -174,13 +174,11 @@ function SegmentSearch({ select }: { select: (hit: SegmentHit) => void }) {
                 </div>
                 <p className="text-sm">{hit.summary}</p>
                 {hit.transcript && (
-                  <p className="line-clamp-2 text-sm text-foreground-600">
+                  <p className="line-clamp-2 text-sm text-muted-foreground">
                     讲解 · {hit.transcript}
                   </p>
                 )}
-                <p className="text-xs text-primary-700">
-                  {[hit.category, ...hit.tags].join(" · ")}
-                </p>
+                <p className="text-xs text-primary">{[hit.category, ...hit.tags].join(" · ")}</p>
               </li>
             ))}
           </ol>
@@ -201,10 +199,7 @@ export default function LiveSearch() {
         title="AI 编目工作台"
         description="检索馆藏画面与讲解，或向馆藏提问并播放回答引用的片段。"
       />
-      <nav
-        aria-label="馆藏查询方式"
-        className="flex gap-4 border-b border-foreground-950/15 text-sm"
-      >
+      <nav aria-label="馆藏查询方式" className="flex gap-4 border-b border-border text-sm">
         {[
           { name: "片段检索", to: "/workbench/review", active: !asking },
           { name: "馆藏问答", to: "?mode=qa", active: asking },
@@ -215,8 +210,8 @@ export default function LiveSearch() {
             aria-current={active ? "page" : undefined}
             className={
               active
-                ? "border-b-2 border-primary-600 pb-2 font-medium text-primary-700"
-                : "pb-2 text-foreground-600 hover:text-primary-700"
+                ? "border-b-2 border-primary pb-2 font-medium text-primary"
+                : "pb-2 text-muted-foreground hover:text-primary"
             }
           >
             {name}

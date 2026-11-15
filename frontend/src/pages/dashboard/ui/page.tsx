@@ -57,7 +57,7 @@ function LiveDashboard() {
           title="最近入库"
           subtitle="查看已保存的视频原始资料"
           action={
-            <Link to="/workbench/assets" className="text-xs text-primary-700">
+            <Link to="/workbench/assets" className="text-xs text-primary">
               全部素材 →
             </Link>
           }
@@ -72,26 +72,26 @@ function LiveDashboard() {
               </button>
             </div>
           ) : videos.data.items.length ? (
-            <ul className="divide-y divide-foreground-950/10">
+            <ul className="divide-y divide-border">
               {videos.data.items.map((video) => (
                 <li key={video.id} className="flex items-center gap-3 py-4">
-                  <span className="flex h-10 w-14 shrink-0 items-center justify-center border border-foreground-950/15 bg-background-100">
-                    <i className="ri-film-line text-foreground-400" aria-hidden="true" />
+                  <span className="flex h-10 w-14 shrink-0 items-center justify-center border border-border bg-muted">
+                    <i className="ri-film-line text-muted-foreground" aria-hidden="true" />
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm">{video.filename}</p>
-                    <p className="mt-1 text-xs text-foreground-500">
+                    <p className="mt-1 text-xs text-muted-foreground">
                       {sizeLabel(video.size_bytes)}
                     </p>
                   </div>
-                  <span className="shrink-0 text-xs text-primary-700">已入库</span>
+                  <span className="shrink-0 text-xs text-primary">已入库</span>
                 </li>
               ))}
             </ul>
           ) : (
             <div className="py-12 text-center">
               <p className="font-heading text-lg">第一份影像，从这里开始</p>
-              <p className="my-3 text-xs text-foreground-500">
+              <p className="my-3 text-xs text-muted-foreground">
                 上传视频后，最近入库记录会显示在这里。
               </p>
               <Link to="/workbench/assets" className={ghostButton}>
@@ -108,13 +108,13 @@ function LiveDashboard() {
               { title: "视频片段检索", desc: "搜索内容并定位播放", state: "已接入" },
             ].map((step, i) => (
               <li key={step.title} className="flex gap-4">
-                <span className="font-label text-sm text-primary-700">0{i + 1}</span>
+                <span className="font-label text-sm text-primary">0{i + 1}</span>
                 <div className="flex-1">
                   <div className="flex justify-between gap-2">
                     <h3 className="text-sm">{step.title}</h3>
-                    <span className="text-xs text-foreground-500">{step.state}</span>
+                    <span className="text-xs text-muted-foreground">{step.state}</span>
                   </div>
-                  <p className="mt-1 text-xs text-foreground-500">{step.desc}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{step.desc}</p>
                 </div>
               </li>
             ))}

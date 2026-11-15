@@ -1,1 +1,1 @@
-export { requestAnswer } from "./api/requests";
+export { requestAnswer, type QuestionTurn } from "./api/requests";

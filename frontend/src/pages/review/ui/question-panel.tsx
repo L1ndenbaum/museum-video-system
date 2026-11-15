@@ -1,93 +1,226 @@
-import { useMutation } from "@tanstack/react-query";
-import { MessageSquareText, Play } from "lucide-react";
-import { useState } from "react";
-
-import * as qaApi from "@/entities/qa";
-import type { SegmentHit } from "@/shared/api/generated";
-import { errorMessage } from "@/shared/lib/file";
+import {
+  ArrowUp,
+  BookOpenText,
+  Check,
+  ChevronDown,
+  CircleAlert,
+  LoaderCircle,
+  Play,
+  RotateCcw,
+  Search,
+  Square,
+} from "lucide-react";
+import { useLayoutEffect, useRef, useState } from "react";
+import type { QuestionTurn } from "@/entities/qa";
+import type { SearchItem, SegmentHit } from "@/shared/api/generated";
 import { timestamp } from "@/shared/lib/time";
 import { Button } from "@/shared/ui/button";
-import { Panel, inputClass } from "@/shared/ui/primitives";
+import { useQuestions } from "../model/use-questions";
 
-export function QuestionPanel({ onPlay }: { onPlay: (hit: SegmentHit) => void }) {
-  const [question, setQuestion] = useState("");
-  const answer = useMutation({
-    mutationFn: (submitted: string) =>
-      qaApi.requestAnswer({ body: { question: submitted } }, { timeout: 65_000 }),
-  });
-
+function SearchStep({
+  item,
+  expanded,
+  running,
+}: {
+  item: SearchItem;
+  expanded: boolean;
+  running: boolean;
+}) {
+  const [manual, setManual] = useState<boolean | null>(null);
+  const open = manual ?? expanded;
+  const pending = running && item.status === "running";
+  const Icon = pending ? LoaderCircle : item.status === "completed" ? Check : CircleAlert;
   return (
-    <>
-      <Panel title="向馆藏提问">
-        <form
-          className="flex flex-col gap-3 sm:flex-row sm:items-end"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (question.trim() && !answer.isPending) answer.mutate(question.trim());
-          }}
-        >
-          <label className="min-w-0 flex-1">
-            <span className="sr-only">馆藏问题</span>
-            <textarea
-              className={inputClass + " min-h-20 resize-y"}
-              placeholder="关于你看到的画面或听到的讲解，你想了解什么？"
-              rows={2}
-              value={question}
-              maxLength={500}
-              onChange={(event) => setQuestion(event.target.value)}
-            />
-          </label>
-          <Button type="submit" disabled={answer.isPending || !question.trim()}>
-            <MessageSquareText className="size-4" aria-hidden="true" />
-            提问
-          </Button>
-        </form>
-      </Panel>
-      {answer.isPending && <output className="block text-sm">正在检索馆藏并整理回答…</output>}
-      {answer.isError && (
-        <div role="alert" className="space-y-2 text-sm">
-          <p>{errorMessage(answer.error)}</p>
-          <Button variant="outline" onClick={() => answer.mutate(answer.variables)}>
-            重试提问
-          </Button>
-        </div>
+    <div className="my-3 border-l border-border pl-4 text-xs text-muted-foreground">
+      <button
+        type="button"
+        className="flex max-w-full items-center gap-2 hover:text-foreground"
+        aria-expanded={open}
+        onClick={() => setManual(!open)}
+      >
+        <Icon
+          aria-hidden="true"
+          className={pending ? "size-3.5 animate-spin motion-reduce:animate-none" : "size-3.5"}
+        />
+        {pending
+          ? "正在检索馆藏片段"
+          : item.status === "completed"
+            ? `找到 ${item.hit_count} 个候选片段`
+            : "检索未完成"}
+        <ChevronDown aria-hidden="true" className={open ? "size-3.5 rotate-180" : "size-3.5"} />
+      </button>
+      {open && (
+        <p className="mt-2 flex items-baseline gap-2 break-all">
+          <Search aria-hidden="true" className="size-3 shrink-0 self-center" />
+          {item.query}
+        </p>
       )}
-      {answer.data && (
-        <Panel title="馆藏回答" subtitle={answer.variables}>
-          {!answer.data.paragraphs.length && (
-            <p className="text-sm">
-              现有视频片段不足以回答这个问题。可以换一个画面、展品或讲解细节再问。
-            </p>
-          )}
-          <div className="space-y-5">
-            {answer.data.paragraphs.map((paragraph, index) => (
-              <div key={index} className="space-y-2">
-                <p className="whitespace-pre-wrap break-words text-sm leading-7">
-                  {paragraph.text}
-                </p>
-                <ul aria-label="引用片段" className="flex flex-wrap gap-2">
-                  {paragraph.citations.map((hit) => (
-                    <li key={hit.id} className="min-w-0 max-w-full">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="max-w-full"
-                        onClick={() => onPlay(hit)}
-                      >
-                        <Play className="size-3.5 shrink-0" aria-hidden="true" />
-                        <span className="truncate">{hit.filename}</span>
-                        <span>
-                          {timestamp(hit.start_ms)} – {timestamp(hit.end_ms)}
-                        </span>
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
+    </div>
+  );
+}
+
+function AnswerTurn({
+  turn,
+  onPlay,
+  retry,
+  busy,
+}: {
+  turn: QuestionTurn;
+  onPlay: (hit: SegmentHit) => void;
+  retry: () => void;
+  busy: boolean;
+}) {
+  const running = turn.status === "running";
+  const hasAnswer = turn.items.some((item) => item.kind === "agent_message");
+  return (
+    <article className="space-y-3 border-b border-border py-6 first:pt-2 last:border-0">
+      <h3 className="whitespace-pre-wrap break-words font-heading text-lg leading-relaxed">
+        {turn.question}
+      </h3>
+      {turn.items.map((item) => {
+        if (item.kind === "tool_call")
+          return (
+            <SearchStep
+              key={item.id}
+              item={item}
+              running={running}
+              expanded={running && !hasAnswer}
+            />
+          );
+        if (item.status === "draft" && !running) return null;
+        return (
+          <div key={item.id} className="space-y-4">
+            <div className="flex items-center gap-2 text-xs font-medium text-primary">
+              <BookOpenText aria-hidden="true" className="size-4" />
+              {item.status === "draft" ? "正在整理回答" : "馆藏回答"}
+            </div>
+            {item.status === "completed" && !item.paragraphs.length && (
+              <p className="text-sm text-muted-foreground">
+                现有视频片段不足以回答这个问题。可以换一个画面、展品或讲解细节再问。
+              </p>
+            )}
+            {item.paragraphs.map((p, i) => (
+              <div key={i} className="space-y-2">
+                <p className="whitespace-pre-wrap break-words text-sm leading-7">{p.text}</p>
+                {item.status === "completed" && p.citations.length > 0 && (
+                  <ul aria-label="引用片段" className="flex flex-wrap gap-2">
+                    {p.citations.map((hit) => (
+                      <li key={hit.id} className="min-w-0 max-w-full">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="max-w-full gap-2 border-border text-primary"
+                          onClick={() => onPlay(hit)}
+                        >
+                          <Play aria-hidden="true" className="size-3.5" />
+                          <span className="truncate">{hit.filename}</span>
+                          <span className="shrink-0 tabular-nums">
+                            {timestamp(hit.start_ms)} – {timestamp(hit.end_ms)}
+                          </span>
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             ))}
           </div>
-        </Panel>
+        );
+      })}
+      {running && !turn.items.length && (
+        <output className="text-xs text-muted-foreground">正在准备检索…</output>
       )}
-    </>
+      {turn.status === "stopped" && <p className="text-sm text-muted-foreground">已停止回答</p>}
+      {turn.error && (
+        <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
+          <span>{turn.error}</span>
+          <Button size="sm" variant="ghost" disabled={busy} onClick={retry}>
+            <RotateCcw aria-hidden="true" />
+            重新提问
+          </Button>
+        </div>
+      )}
+    </article>
+  );
+}
+
+export function QuestionPanel({ onPlay }: { onPlay: (hit: SegmentHit) => void }) {
+  const { entries, ask, stop, running } = useQuestions();
+  const [question, setQuestion] = useState("");
+  const list = useRef<HTMLElement>(null);
+  const follow = useRef(true);
+  useLayoutEffect(() => {
+    if (follow.current && list.current) list.current.scrollTop = list.current.scrollHeight;
+  }, [entries]);
+  function submit(text: string) {
+    follow.current = true;
+    setQuestion("");
+    void ask(text.trim());
+  }
+  return (
+    <section
+      aria-label="馆藏问答"
+      className="mx-auto flex min-h-80 max-w-4xl flex-col border border-border bg-background"
+    >
+      <section
+        ref={list}
+        aria-label="问答记录"
+        onScroll={(event) => {
+          const el = event.currentTarget;
+          follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+        }}
+        className="max-h-[58dvh] min-h-52 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-8"
+      >
+        {entries.length === 0 && (
+          <div className="py-6 sm:py-9">
+            <BookOpenText aria-hidden="true" className="mb-4 size-6 text-primary" />
+            <h2 className="text-xl">向馆藏提问</h2>
+            <p className="mt-2 max-w-prose text-sm text-muted-foreground">
+              从视频画面或讲解中查找答案，点击回答下的引用可播放原片段。
+            </p>
+          </div>
+        )}
+        {entries.map((turn) => (
+          <AnswerTurn
+            key={turn.key}
+            turn={turn}
+            onPlay={onPlay}
+            busy={running}
+            retry={() => submit(turn.question)}
+          />
+        ))}
+      </section>
+      <form
+        className="border-t border-border bg-muted/40 px-5 py-4 sm:px-8"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!running && question.trim()) submit(question);
+        }}
+      >
+        <textarea
+          aria-label="馆藏问题"
+          placeholder="关于馆藏视频，你想了解什么？"
+          maxLength={500}
+          rows={2}
+          className="block w-full resize-y rounded-md border border-border bg-background px-3 py-2 text-sm placeholder:text-muted-foreground"
+          value={question}
+          onChange={(e) => setQuestion(e.target.value)}
+        />
+        <div className="mt-2 flex items-center justify-between gap-3">
+          <span className="text-xs text-muted-foreground">每次独立提问 · 记录仅在本页保留</span>
+          {running ? (
+            <Button type="button" variant="outline" onClick={stop}>
+              <Square aria-hidden="true" />
+              停止回答
+            </Button>
+          ) : (
+            <Button type="submit" disabled={!question.trim()}>
+              <ArrowUp aria-hidden="true" />
+              提问
+            </Button>
+          )}
+        </div>
+      </form>
+    </section>
   );
 }

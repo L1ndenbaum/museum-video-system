@@ -174,16 +174,16 @@ export default function Knowledge() {
         ].map((item) => (
           <div
             key={item.label}
-            className="flex items-center gap-3 rounded-xl border border-background-300 bg-background-50 px-4 py-3"
+            className="flex items-center gap-3 rounded-xl border border-border bg-background px-4 py-3"
           >
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-background-100 text-foreground-600">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-muted-foreground">
               <i aria-hidden="true" className={`${item.icon} text-sm leading-none`} />
             </span>
             <div className="min-w-0">
-              <p className="text-[12px] text-foreground-500">{item.label}</p>
-              <p className="mt-0.5 font-label text-sm text-foreground-950">
+              <p className="text-[12px] text-muted-foreground">{item.label}</p>
+              <p className="mt-0.5 font-label text-sm text-foreground">
                 {item.value}
-                <span className="ml-1.5 text-[11px] font-normal text-foreground-400">
+                <span className="ml-1.5 text-[11px] font-normal text-muted-foreground">
                   {item.hint}
                 </span>
               </p>
@@ -213,12 +213,12 @@ export default function Knowledge() {
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_344px]">
           <div className="min-w-0 space-y-3">
-            <div className="rounded-xl border border-background-300 bg-background-50">
-              <div className="flex flex-col gap-2.5 border-b border-background-200 px-4 py-3 sm:flex-row sm:items-center">
+            <div className="rounded-xl border border-border bg-background">
+              <div className="flex flex-col gap-2.5 border-b border-border px-4 py-3 sm:flex-row sm:items-center">
                 <div className="relative min-w-0 flex-1">
                   <i
                     aria-hidden="true"
-                    className="ri-search-line pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-base leading-none text-foreground-400"
+                    className="ri-search-line pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-base leading-none text-muted-foreground"
                   />
                   <input
                     type="search"
@@ -243,12 +243,12 @@ export default function Knowledge() {
                 </select>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 text-[12px] text-foreground-500">
-                <span className="whitespace-nowrap text-foreground-400">
+              <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 text-[12px] text-muted-foreground">
+                <span className="whitespace-nowrap text-muted-foreground">
                   {activeDomain ? activeDomain.name : "全部知识域"}
                   {activeTopic ? ` / ${activeTopic.name}` : ""}
                 </span>
-                <span className="text-foreground-300">·</span>
+                <span className="text-muted-foreground">·</span>
                 <span className="whitespace-nowrap">共 {filtered.length} 个知识点</span>
                 {activeTopicId ? (
                   <button
@@ -257,7 +257,7 @@ export default function Knowledge() {
                       setActiveTopicId(null);
                       setSelectedId("");
                     }}
-                    className="ml-auto flex cursor-pointer items-center gap-0.5 whitespace-nowrap text-primary-700 hover:text-primary-800"
+                    className="ml-auto flex cursor-pointer items-center gap-0.5 whitespace-nowrap text-primary hover:text-primary"
                   >
                     <i aria-hidden="true" className="ri-close-line text-xs leading-none" />
                     取消单元筛选
@@ -309,8 +309,8 @@ export default function Knowledge() {
                 onOpenBind={() => openBind(activePoint)}
               />
             ) : (
-              <div className="rounded-xl border border-dashed border-background-300 bg-background-50 px-4 py-10 text-center">
-                <p className="text-xs text-foreground-500">
+              <div className="rounded-xl border border-dashed border-border bg-background px-4 py-10 text-center">
+                <p className="text-xs text-muted-foreground">
                   选择左侧任意知识点查看定义、标签与影像证据。
                 </p>
               </div>
@@ -367,9 +367,9 @@ export default function Knowledge() {
       >
         <div className="space-y-3.5">
           {bindPoint ? (
-            <div className="rounded-lg border border-background-300 bg-background-100 px-3.5 py-2.5">
-              <p className="text-sm text-foreground-900">{bindPoint.name}</p>
-              <p className="mt-1 font-label text-[11px] text-foreground-500">
+            <div className="rounded-lg border border-border bg-muted px-3.5 py-2.5">
+              <p className="text-sm text-foreground">{bindPoint.name}</p>
+              <p className="mt-1 font-label text-[11px] text-muted-foreground">
                 已有 {bindPoint.refs.length} 段影像 ·{" "}
                 {bindPoint.status === "verified" ? "已入库" : "待校验"}
               </p>
@@ -418,7 +418,7 @@ export default function Knowledge() {
           </div>
 
           {bindError ? (
-            <p className="rounded-lg border border-secondary-300 bg-secondary-50 px-3 py-2 text-xs text-secondary-700">
+            <p className="rounded-lg border border-border bg-muted px-3 py-2 text-xs text-muted-foreground">
               {bindError}
             </p>
           ) : null}

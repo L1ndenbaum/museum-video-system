@@ -74,14 +74,14 @@ function SliceModalForm({
       }
     >
       <div className="space-y-3.5">
-        <div className="grid grid-cols-2 gap-2 rounded-lg bg-background-100 px-3 py-2.5">
+        <div className="grid grid-cols-2 gap-2 rounded-lg bg-muted px-3 py-2.5">
           <div>
-            <p className="text-[11px] text-foreground-500">起始时间</p>
-            <p className="mt-0.5 font-label text-sm text-foreground-900">{range.start || "—"}</p>
+            <p className="text-[11px] text-muted-foreground">起始时间</p>
+            <p className="mt-0.5 font-label text-sm text-foreground">{range.start || "—"}</p>
           </div>
           <div>
-            <p className="text-[11px] text-foreground-500">结束时间</p>
-            <p className="mt-0.5 font-label text-sm text-foreground-900">{range.end || "—"}</p>
+            <p className="text-[11px] text-muted-foreground">结束时间</p>
+            <p className="mt-0.5 font-label text-sm text-foreground">{range.end || "—"}</p>
           </div>
         </div>
 
@@ -144,18 +144,18 @@ function SliceModalForm({
         </Field>
 
         {activePoint ? (
-          <div className="rounded-lg border border-foreground-950/10 bg-background-100/70 px-3 py-2.5">
-            <p className="text-[11px] text-foreground-500">
+          <div className="rounded-lg border border-border bg-muted/70 px-3 py-2.5">
+            <p className="text-[11px] text-muted-foreground">
               该知识点当前已有 {activePoint.refs.length} 段影像证据，新切片会作为补充加入。
             </p>
-            <p className="mt-1 line-clamp-2 text-[12px] leading-relaxed text-foreground-700">
+            <p className="mt-1 line-clamp-2 text-[12px] leading-relaxed text-foreground">
               {activePoint.definition}
             </p>
           </div>
         ) : null}
 
         {error ? (
-          <p className="rounded-lg border border-secondary-300 bg-secondary-50 px-3 py-2 text-xs text-secondary-700">
+          <p className="rounded-lg border border-border bg-muted px-3 py-2 text-xs text-muted-foreground">
             {error}
           </p>
         ) : null}

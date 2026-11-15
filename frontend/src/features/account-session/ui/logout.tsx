@@ -25,7 +25,7 @@ export function Logout() {
       {logout.isError && (
         <p
           role="alert"
-          className="absolute right-0 top-full mt-2 w-48 border bg-background-50 p-2 text-xs text-primary-700"
+          className="absolute right-0 top-full mt-2 w-48 border bg-background p-2 text-xs text-primary"
         >
           {errorMessage(logout.error)}
         </p>

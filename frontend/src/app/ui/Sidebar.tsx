@@ -49,8 +49,8 @@ export default function Sidebar({
   };
 
   return (
-    <aside className="flex h-full w-[252px] shrink-0 flex-col bg-foreground-950 text-background-50">
-      <div className="flex h-16 shrink-0 items-center border-b border-background-50/10 px-5">
+    <aside className="flex h-full w-[252px] shrink-0 flex-col bg-inverse text-inverse-foreground">
+      <div className="flex h-16 shrink-0 items-center border-b border-inverse-foreground/10 px-5">
         <NavLink to="/" aria-label="返回藏知首页" className="cursor-pointer" onClick={onNavigate}>
           <BrandMark tone="light" size="sm" />
         </NavLink>
@@ -59,7 +59,7 @@ export default function Sidebar({
       <div className="flex-1 overflow-y-auto px-3 py-5 scrollbar-thin">
         {navGroups.map((group) => (
           <div key={group.label} className="mb-5">
-            <p className="px-2 font-label text-[11px] uppercase tracking-[0.24em] text-background-50/35">
+            <p className="px-2 font-label text-[11px] uppercase tracking-[0.24em] text-inverse-foreground/65">
               {group.label}
             </p>
             <nav className="mt-2.5 flex flex-col gap-1" aria-label={`${group.label}导航`}>
@@ -74,8 +74,8 @@ export default function Sidebar({
                     className={({ isActive }) =>
                       `group relative flex items-center gap-2.5 rounded px-2.5 py-2.5 text-[0.88rem] transition-colors ${
                         isActive
-                          ? "bg-background-50/10 text-background-50"
-                          : "text-background-50/60 hover:bg-background-50/5 hover:text-background-50/90"
+                          ? "bg-inverse-foreground/10 text-inverse-foreground"
+                          : "text-inverse-foreground/60 hover:bg-inverse-foreground/5 hover:text-inverse-foreground/90"
                       }`
                     }
                   >
@@ -83,7 +83,7 @@ export default function Sidebar({
                       <>
                         <span
                           className={`absolute left-0 top-1/2 h-4 w-[2px] -translate-y-1/2 rounded transition-opacity ${
-                            isActive ? "bg-accent-400 opacity-100" : "opacity-0"
+                            isActive ? "bg-notice opacity-100" : "opacity-0"
                           }`}
                         />
                         <span className="flex h-5 w-5 items-center justify-center">
@@ -94,8 +94,8 @@ export default function Sidebar({
                           <span
                             className={`ml-auto rounded px-1.5 py-0.5 font-label text-[11px] ${
                               badge.tone === "accent"
-                                ? "bg-accent-400/20 text-accent-300"
-                                : "text-background-50/35"
+                                ? "bg-notice/20 text-inverse-foreground"
+                                : "text-inverse-foreground/65"
                             }`}
                           >
                             {badge.text}
@@ -110,40 +110,40 @@ export default function Sidebar({
           </div>
         ))}
 
-        <div className="rounded border border-background-50/10 bg-background-50/[0.04] p-3">
+        <div className="rounded border border-inverse-foreground/10 bg-inverse-foreground/5 p-3">
           <div className="flex items-center justify-between">
-            <p className="text-xs text-background-50/55">存储用量</p>
-            <p className="font-label text-xs text-background-50/80">
+            <p className="text-xs text-inverse-foreground/65">存储用量</p>
+            <p className="font-label text-xs text-inverse-foreground/80">
               {mode === "demo" ? `${percent}%` : "待开放"}
             </p>
           </div>
-          <div className="mt-2 h-1 w-full overflow-hidden rounded bg-background-50/10">
+          <div className="mt-2 h-1 w-full overflow-hidden rounded bg-inverse-foreground/10">
             <div
-              className="h-full rounded bg-primary-400"
+              className="h-full rounded bg-primary"
               style={{ width: `${mode === "demo" ? `${percent}%` : "待开放"}` }}
             />
           </div>
-          <p className="mt-2 text-[11px] text-background-50/40">
+          <p className="mt-2 text-[11px] text-inverse-foreground/65">
             {mode === "demo" ? `${storage.usedGb} GB / ${storage.totalGb} GB` : "存储统计尚未开放"}
           </p>
         </div>
       </div>
 
-      <div className="shrink-0 border-t border-background-50/10 px-3 py-3">
+      <div className="shrink-0 border-t border-inverse-foreground/10 px-3 py-3">
         <div className="flex items-center gap-2.5 rounded px-2 py-1.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded bg-accent-500/20 font-heading text-xs text-accent-200">
+          <span className="flex h-8 w-8 items-center justify-center rounded bg-notice/20 font-heading text-xs text-inverse-foreground">
             {username?.slice(0, 1).toUpperCase() ?? "访"}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-xs text-background-50/85">{username ?? "访客"}</p>
-            <p className="truncate text-[11px] text-background-50/40">
+            <p className="truncate text-xs text-inverse-foreground/85">{username ?? "访客"}</p>
+            <p className="truncate text-[11px] text-inverse-foreground/65">
               {mode === "demo" ? "示例机构 · 社会教育部" : "已登录"}
             </p>
           </div>
           <NavLink
             to="/"
             aria-label="返回首页"
-            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded text-background-50/40 transition-colors hover:bg-background-50/10 hover:text-background-50"
+            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded text-inverse-foreground/65 transition-colors hover:bg-inverse-foreground/10 hover:text-inverse-foreground"
           >
             <i aria-hidden="true" className="ri-logout-box-r-line text-sm leading-none" />
           </NavLink>

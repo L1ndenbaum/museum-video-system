@@ -20,17 +20,17 @@ function LivePage() {
           />
         </Panel>
         <Panel title="接口响应约定">
-          <p className="text-sm leading-7 text-foreground-600">
+          <p className="text-sm leading-7 text-muted-foreground">
             普通 JSON 接口使用 POST。成功响应的 code 为 SUCCESS，错误响应使用对应 HTTP 状态码。
           </p>
-          <pre className="mt-4 overflow-x-auto border border-foreground-950/10 bg-background-100 p-4 text-xs">
+          <pre className="mt-4 overflow-x-auto border border-border bg-muted p-4 text-xs">
             {JSON.stringify({ code: "SUCCESS", message: "操作成功", data: {} }, null, 2)}
           </pre>
-          <p className="mt-3 text-xs text-foreground-500">请求与响应类型由后端 OpenAPI 生成。</p>
+          <p className="mt-3 text-xs text-muted-foreground">请求与响应类型由后端 OpenAPI 生成。</p>
         </Panel>
       </div>
       <Panel title="当前接口" subtitle="已接入单体后端的业务能力">
-        <ul className="divide-y divide-foreground-950/10">
+        <ul className="divide-y divide-border">
           {[
             { path: "/api/v1/auth/register", description: "注册账号" },
             { path: "/api/v1/auth/login", description: "验证密码并建立会话" },
@@ -48,11 +48,11 @@ function LivePage() {
             { path: "/api/v1/videos/list", description: "分页读取已入库视频" },
           ].map((item) => (
             <li key={item.path} className="flex flex-wrap items-center gap-3 py-3">
-              <span className="border border-accent-300 bg-accent-50 px-2 py-1 font-label text-[11px] text-accent-900">
+              <span className="border border-notice/40 bg-notice/10 px-2 py-1 font-label text-[11px] text-notice">
                 POST
               </span>
               <code className="break-all text-xs">{item.path}</code>
-              <span className="text-xs text-foreground-500 sm:ml-auto">{item.description}</span>
+              <span className="text-xs text-muted-foreground sm:ml-auto">{item.description}</span>
             </li>
           ))}
         </ul>

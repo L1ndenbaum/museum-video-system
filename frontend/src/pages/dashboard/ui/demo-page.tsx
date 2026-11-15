@@ -82,22 +82,22 @@ export default function Dashboard() {
           action={
             <Link
               to="/workbench/review"
-              className="cursor-pointer whitespace-nowrap text-xs text-primary-700 transition-colors hover:text-primary-800"
+              className="cursor-pointer whitespace-nowrap text-xs text-primary transition-colors hover:text-primary"
             >
               查看全部
             </Link>
           }
           bodyClassName="p-0 md:p-0"
         >
-          <ul className="divide-y divide-foreground-950/10">
+          <ul className="divide-y divide-border">
             {pendingList.map((video) => {
               const seriesItem = series.find((item) => item.id === video.seriesId);
               return (
                 <li
                   key={video.id}
-                  className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-background-100/70 md:px-5"
+                  className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/70 md:px-5"
                 >
-                  <div className="h-11 w-[72px] shrink-0 overflow-hidden rounded-md bg-background-200">
+                  <div className="h-11 w-[72px] shrink-0 overflow-hidden rounded-md bg-muted">
                     <img
                       src={video.cover}
                       alt={video.title}
@@ -106,21 +106,21 @@ export default function Dashboard() {
                     />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm text-foreground-900">{video.title}</p>
-                    <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-foreground-500">
+                    <p className="truncate text-sm text-foreground">{video.title}</p>
+                    <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-muted-foreground">
                       <span>
                         {seriesItem?.name ?? "未归入系列"} · 第 {video.episode} 讲
                       </span>
-                      <span className="text-foreground-300">·</span>
+                      <span className="text-muted-foreground">·</span>
                       <span>{formatDuration(video.duration)}</span>
-                      <span className="text-foreground-300">·</span>
+                      <span className="text-muted-foreground">·</span>
                       <span>编目 {video.catalogScore}%</span>
                     </p>
                   </div>
                   <StatusPill status={video.status} />
                   <Link
                     to={`/workbench/review?video=${video.id}`}
-                    className="hidden shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-md border border-foreground-950/15 px-2.5 py-1.5 text-[12px] text-foreground-700 transition-colors hover:border-primary-300 hover:text-primary-700 sm:inline-flex"
+                    className="hidden shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-md border border-border px-2.5 py-1.5 text-[12px] text-foreground transition-colors hover:border-primary/35 hover:text-primary sm:inline-flex"
                   >
                     去编目
                     <i aria-hidden="true" className="ri-arrow-right-line text-xs leading-none" />
@@ -129,7 +129,7 @@ export default function Dashboard() {
               );
             })}
             {pendingList.length === 0 ? (
-              <li className="px-5 py-10 text-center text-xs text-foreground-500">
+              <li className="px-5 py-10 text-center text-xs text-muted-foreground">
                 暂无待编目素材，全部处理完了。
               </li>
             ) : null}
@@ -142,7 +142,7 @@ export default function Dashboard() {
           action={
             <Link
               to="/workbench/knowledge"
-              className="cursor-pointer whitespace-nowrap text-xs text-primary-700 transition-colors hover:text-primary-800"
+              className="cursor-pointer whitespace-nowrap text-xs text-primary transition-colors hover:text-primary"
             >
               去编目
             </Link>
@@ -162,7 +162,7 @@ export default function Dashboard() {
               return (
                 <div key={domain.id}>
                   <div className="flex items-center justify-between text-xs">
-                    <span className="flex items-center gap-1.5 text-foreground-700">
+                    <span className="flex items-center gap-1.5 text-foreground">
                       <span
                         className={`flex h-5 w-5 items-center justify-center rounded ${domainTone[domain.tone].icon}`}
                       >
@@ -173,11 +173,11 @@ export default function Dashboard() {
                       </span>
                       {domain.name}
                     </span>
-                    <span className="font-label text-[11px] text-foreground-500">
+                    <span className="font-label text-[11px] text-muted-foreground">
                       {domainVerified}/{domainPoints.length}
                     </span>
                   </div>
-                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded bg-background-200">
+                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded bg-muted">
                     <div
                       className={`h-full rounded ${domainTone[domain.tone].bar}`}
                       style={{ width: `${percent}%` }}
@@ -189,16 +189,16 @@ export default function Dashboard() {
           </div>
 
           <div className="mt-4 grid grid-cols-2 gap-2">
-            <div className="rounded-lg bg-background-100 px-3 py-2.5">
-              <p className="text-[11px] text-foreground-500">存储空间</p>
-              <p className="mt-1 font-label text-sm text-foreground-900">{storagePercent}%</p>
+            <div className="rounded-lg bg-muted px-3 py-2.5">
+              <p className="text-[11px] text-muted-foreground">存储空间</p>
+              <p className="mt-1 font-label text-sm text-foreground">{storagePercent}%</p>
             </div>
-            <div className="rounded-lg bg-background-100 px-3 py-2.5">
-              <p className="text-[11px] text-foreground-500">AI 转写额度</p>
-              <p className="mt-1 font-label text-sm text-foreground-900">{transcribePercent}%</p>
+            <div className="rounded-lg bg-muted px-3 py-2.5">
+              <p className="text-[11px] text-muted-foreground">AI 转写额度</p>
+              <p className="mt-1 font-label text-sm text-foreground">{transcribePercent}%</p>
             </div>
           </div>
-          <p className="mt-2.5 text-[11px] leading-relaxed text-foreground-500">
+          <p className="mt-2.5 text-[11px] leading-relaxed text-muted-foreground">
             转写额度 {storage.transcribeMinutes} / {storage.transcribeQuota}{" "}
             分钟，按当前速度约可使用 18 天。
           </p>
@@ -210,15 +210,15 @@ export default function Dashboard() {
           <ol className="space-y-3.5">
             {activity.slice(0, 6).map((item) => (
               <li key={item.id} className="flex gap-2.5">
-                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-background-100 text-foreground-500">
+                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
                   <i aria-hidden="true" className={`${item.icon} text-sm leading-none`} />
                 </span>
                 <div className="min-w-0">
-                  <p className="text-xs leading-relaxed text-foreground-700">
-                    <span className="text-foreground-950">{item.actor}</span> {item.action}
-                    <span className="text-foreground-500"> · {item.target}</span>
+                  <p className="text-xs leading-relaxed text-foreground">
+                    <span className="text-foreground">{item.actor}</span> {item.action}
+                    <span className="text-muted-foreground"> · {item.target}</span>
                   </p>
-                  <p className="mt-0.5 text-[11px] text-foreground-400">{item.time}</p>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">{item.time}</p>
                 </div>
               </li>
             ))}
@@ -232,7 +232,7 @@ export default function Dashboard() {
           action={
             <Link
               to="/workbench/assets"
-              className="cursor-pointer whitespace-nowrap text-xs text-primary-700 transition-colors hover:text-primary-800"
+              className="cursor-pointer whitespace-nowrap text-xs text-primary transition-colors hover:text-primary"
             >
               管理素材
             </Link>
@@ -241,7 +241,7 @@ export default function Dashboard() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[600px] text-left">
               <thead>
-                <tr className="border-b border-foreground-950/10 text-[12px] text-foreground-500">
+                <tr className="border-b border-border text-[12px] text-muted-foreground">
                   <th className="px-4 py-2.5 font-normal md:px-5">讲座</th>
                   <th className="px-3 py-2.5 font-normal">知识点</th>
                   <th className="px-3 py-2.5 font-normal">状态</th>
@@ -250,26 +250,26 @@ export default function Dashboard() {
               </thead>
               <tbody>
                 {recent.map((video) => (
-                  <tr key={video.id} className="border-b border-foreground-950/10 last:border-0">
+                  <tr key={video.id} className="border-b border-border last:border-0">
                     <td className="max-w-[240px] px-4 py-2.5 md:px-5">
                       <Link
                         to={`/workbench/review?video=${video.id}`}
-                        className="block cursor-pointer truncate text-xs text-foreground-900 transition-colors hover:text-primary-700"
+                        className="block cursor-pointer truncate text-xs text-foreground transition-colors hover:text-primary"
                       >
                         {video.title}
                       </Link>
-                      <span className="mt-0.5 block font-label text-[11px] text-foreground-400">
+                      <span className="mt-0.5 block font-label text-[11px] text-muted-foreground">
                         {series.find((item) => item.id === video.seriesId)?.name ?? "—"} · 第{" "}
                         {video.episode} 讲
                       </span>
                     </td>
-                    <td className="whitespace-nowrap px-3 py-2.5 font-label text-xs text-foreground-700">
+                    <td className="whitespace-nowrap px-3 py-2.5 font-label text-xs text-foreground">
                       {video.topics.length} 个单元
                     </td>
                     <td className="px-3 py-2.5">
                       <StatusPill status={video.status} />
                     </td>
-                    <td className="whitespace-nowrap px-4 py-2.5 font-label text-[12px] text-foreground-500 md:px-5">
+                    <td className="whitespace-nowrap px-4 py-2.5 font-label text-[12px] text-muted-foreground md:px-5">
                       {video.updatedAt}
                     </td>
                   </tr>

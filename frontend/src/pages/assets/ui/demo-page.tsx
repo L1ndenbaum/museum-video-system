@@ -154,16 +154,16 @@ export default function Assets() {
         ].map((item) => (
           <div
             key={item.label}
-            className="flex items-center gap-3 rounded-xl border border-foreground-950/15 bg-background-50 px-4 py-3"
+            className="flex items-center gap-3 rounded-xl border border-border bg-background px-4 py-3"
           >
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-background-100 text-foreground-600">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-muted-foreground">
               <i aria-hidden="true" className={`${item.icon} text-sm leading-none`} />
             </span>
             <div className="min-w-0">
-              <p className="text-[12px] text-foreground-500">{item.label}</p>
-              <p className="mt-0.5 font-label text-sm text-foreground-950">
+              <p className="text-[12px] text-muted-foreground">{item.label}</p>
+              <p className="mt-0.5 font-label text-sm text-foreground">
                 {item.value}
-                <span className="ml-1.5 text-[11px] font-normal text-foreground-400">
+                <span className="ml-1.5 text-[11px] font-normal text-muted-foreground">
                   {item.hint}
                 </span>
               </p>
@@ -177,12 +177,12 @@ export default function Assets() {
         subtitle={`当前筛选出 ${filtered.length} 条`}
         bodyClassName="p-0 md:p-0"
       >
-        <div className="flex flex-col gap-2.5 border-b border-foreground-950/10 px-4 py-3 md:px-5">
+        <div className="flex flex-col gap-2.5 border-b border-border px-4 py-3 md:px-5">
           <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
             <div className="relative min-w-0 flex-1">
               <i
                 aria-hidden="true"
-                className="ri-search-line pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-base leading-none text-foreground-400"
+                className="ri-search-line pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-base leading-none text-muted-foreground"
               />
               <input
                 type="search"
@@ -261,7 +261,7 @@ export default function Assets() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[1040px] text-left">
               <thead>
-                <tr className="border-b border-foreground-950/10 text-[12px] text-foreground-500">
+                <tr className="border-b border-border text-[12px] text-muted-foreground">
                   <th className="px-4 py-2.5 font-normal md:px-5">素材</th>
                   <th className="px-3 py-2.5 font-normal">所属系列</th>
                   <th className="px-3 py-2.5 font-normal">知识点</th>
@@ -278,11 +278,11 @@ export default function Assets() {
                   return (
                     <tr
                       key={video.id}
-                      className="group border-b border-foreground-950/10 transition-colors last:border-0 hover:bg-background-100/60"
+                      className="group border-b border-border transition-colors last:border-0 hover:bg-muted/60"
                     >
                       <td aria-label={video.title} className="px-4 py-3 md:px-5">
                         <div className="flex items-center gap-3">
-                          <div className="h-10 w-16 shrink-0 overflow-hidden rounded-md bg-background-200">
+                          <div className="h-10 w-16 shrink-0 overflow-hidden rounded-md bg-muted">
                             <img
                               src={video.cover}
                               alt={video.title}
@@ -293,11 +293,11 @@ export default function Assets() {
                           <div className="min-w-0">
                             <Link
                               to={`/workbench/review?video=${video.id}`}
-                              className="block max-w-[280px] cursor-pointer truncate text-sm text-foreground-900 transition-colors hover:text-primary-700"
+                              className="block max-w-[280px] cursor-pointer truncate text-sm text-foreground transition-colors hover:text-primary"
                             >
                               {video.title}
                             </Link>
-                            <p className="mt-1 flex items-center gap-2 font-label text-[11px] text-foreground-400">
+                            <p className="mt-1 flex items-center gap-2 font-label text-[11px] text-muted-foreground">
                               <span>{video.id}</span>
                               <span>·</span>
                               <span>{formatDuration(video.duration)}</span>
@@ -308,25 +308,25 @@ export default function Assets() {
                         </div>
                       </td>
                       <td className="px-3 py-3">
-                        <p className="max-w-[150px] truncate text-xs text-foreground-700">
+                        <p className="max-w-[150px] truncate text-xs text-foreground">
                           {seriesItem?.name ?? "未归入系列"}
                         </p>
-                        <p className="mt-0.5 font-label text-[11px] text-foreground-400">
+                        <p className="mt-0.5 font-label text-[11px] text-muted-foreground">
                           第 {video.episode} 讲 · {seriesItem?.dept ?? "—"}
                         </p>
                       </td>
                       <td className="px-3 py-3">
-                        <p className="whitespace-nowrap font-label text-[12px] text-foreground-700">
+                        <p className="whitespace-nowrap font-label text-[12px] text-foreground">
                           {video.topics.length} 个单元
                         </p>
                         <div className="mt-1 flex items-center gap-1.5">
-                          <span className="h-1 w-16 overflow-hidden rounded bg-background-200">
+                          <span className="h-1 w-16 overflow-hidden rounded bg-muted">
                             <span
-                              className={`block h-full rounded ${video.catalogScore >= 80 ? "bg-primary-500" : video.catalogScore >= 60 ? "bg-accent-500" : "bg-secondary-500"}`}
+                              className={`block h-full rounded ${video.catalogScore >= 80 ? "bg-primary" : video.catalogScore >= 60 ? "bg-notice" : "bg-muted-foreground"}`}
                               style={{ width: `${video.catalogScore}%` }}
                             />
                           </span>
-                          <span className="font-label text-[11px] text-foreground-500">
+                          <span className="font-label text-[11px] text-muted-foreground">
                             {video.catalogScore}%
                           </span>
                         </div>
@@ -337,10 +337,10 @@ export default function Assets() {
                       <td className="px-3 py-3">
                         <TierPill tier={video.tier} />
                       </td>
-                      <td className="px-3 py-3 font-label text-xs text-foreground-700">
+                      <td className="px-3 py-3 font-label text-xs text-foreground">
                         {sliceCountOf(video.id)}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-3 font-label text-[12px] text-foreground-500">
+                      <td className="whitespace-nowrap px-3 py-3 font-label text-[12px] text-muted-foreground">
                         {video.updatedAt}
                       </td>
                       <td aria-label={video.title} className="px-4 py-3 md:px-5">
@@ -381,7 +381,7 @@ export default function Assets() {
                             aria-label={`删除 ${video.title}`}
                             title="删除"
                             onClick={() => setDeleting(video)}
-                            className={`${iconButton} hover:border-secondary-300 hover:text-secondary-700`}
+                            className={`${iconButton} hover:border-border hover:text-muted-foreground`}
                           >
                             <i
                               aria-hidden="true"
@@ -430,9 +430,9 @@ export default function Assets() {
         }
       >
         {deleting ? (
-          <div className="rounded-lg border border-foreground-950/15 bg-background-100 px-3.5 py-3">
-            <p className="text-sm text-foreground-900">{deleting.title}</p>
-            <p className="mt-1 font-label text-[12px] text-foreground-500">
+          <div className="rounded-lg border border-border bg-muted px-3.5 py-3">
+            <p className="text-sm text-foreground">{deleting.title}</p>
+            <p className="mt-1 font-label text-[12px] text-muted-foreground">
               {deleting.id} · {tierMeta[deleting.tier].label} · {statusMeta[deleting.status].label}
             </p>
           </div>
