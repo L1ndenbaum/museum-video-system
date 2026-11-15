@@ -204,6 +204,9 @@ importers:
       tailwind-merge:
         specifier: 3.7.0
         version: 3.7.0
+      uuid:
+        specifier: ^13.0.2
+        version: 13.0.2
     devDependencies:
       '@playwright/test':
         specifier: 1.63.0
@@ -1463,6 +1466,10 @@ packages:
       '@types/react':
         optional: true
 
+  uuid@13.0.2:
+    resolution: {integrity: sha512-vzi9uRZ926x4XV73S/4qQaTwPXM2JBj6/6lI/byHH1jOpCzb0zDbfytgA9LcN/hzb2l7WQSQnxITOVx5un/wGw==}
+    hasBin: true
+
   vite@8.3.8:
     resolution: {integrity: sha512-LzOn3h9rG/0vhLdXrV4yJ4QFA9eEoqCl+Yx+kGJd7aB9w6nfNgVHKSYwLPZUHrz4ZGa+t+kXjV9itvcHDLQouA==}
     engines: {node: ^20.19.0 || >=22.12.0}
@@ -2462,6 +2469,8 @@ snapshots:
       tslib: 2.9.1
     optionalDependencies:
       '@types/react': 19.3.0
+
+  uuid@13.0.2: {}
 
   vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0):
     dependencies:

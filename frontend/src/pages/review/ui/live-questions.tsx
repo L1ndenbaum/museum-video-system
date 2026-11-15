@@ -92,8 +92,7 @@ function ClipPlayer({ hit, close }: { hit: PlayableSegment; close: () => void })
 export default function LiveQuestions() {
   const [selected, select] = useState<PlayableSegment | null>(null);
   return (
-    <div className="mx-auto max-w-4xl space-y-5">
-      <h1 className="font-heading text-2xl text-foreground md:text-[1.7rem]">馆藏问答</h1>
+    <div className="-mx-2 md:-mx-3">
       <QuestionPanel onPlay={select} />
       {selected && <ClipPlayer key={selected.id} hit={selected} close={() => select(null)} />}
     </div>

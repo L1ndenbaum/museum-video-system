@@ -1,4 +1,13 @@
-import type { AskQuestionRequest } from "@/shared/api/generated";
+import type {
+  AskQuestionRequest,
+  ListSessionsRequest,
+  SessionList,
+  SessionHistoryRequest,
+  SessionHistory,
+  StopTurnRequest,
+  Turn,
+  SessionRequest,
+} from "@/shared/api/generated";
 import { http } from "@/shared/api/http";
 import { readTurn } from "@/shared/agent/turn";
 
@@ -10,3 +19,10 @@ export function requestAnswer(
 ) {
   return readTurn(openStream(request, options));
 }
+
+export const requestSessions = http.post<ListSessionsRequest, SessionList>("/qa/sessions/list");
+export const requestHistory = http.post<SessionHistoryRequest, SessionHistory>(
+  "/qa/sessions/history",
+);
+export const requestStop = http.post<StopTurnRequest, Turn>("/qa/turns/stop");
+export const requestDeleteSession = http.post<SessionRequest, null>("/qa/sessions/delete");

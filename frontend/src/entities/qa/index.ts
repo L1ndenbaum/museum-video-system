@@ -1,1 +1,7 @@
-export { requestAnswer } from "./api/requests";
+export {
+  requestAnswer,
+  requestSessions,
+  requestHistory,
+  requestStop,
+  requestDeleteSession,
+} from "./api/requests";

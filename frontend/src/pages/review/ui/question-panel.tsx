@@ -1,4 +1,6 @@
 import {
+  PanelLeft,
+  Plus,
   ArrowUp,
   BookOpenText,
   Check,
@@ -10,11 +12,13 @@ import {
   Square,
 } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import type { ToolCallItem } from "@/shared/api/generated";
+import { Modal } from "@/shared/ui/primitives";
+import { errorMessage } from "@/shared/lib/file";
+import { SessionList } from "./session-list";
+import type { ToolCallItem, Turn } from "@/shared/api/generated";
 import { Button } from "@/shared/ui/button";
 import { searchResults, type PlayableSegment } from "../model/search-results";
-import { useQuestions, type QuestionEntry } from "../model/use-questions";
+import { useQuestions } from "../model/use-questions";
 import { CitedAnswer } from "./cited-answer";
 import { ClipButton } from "./clip-button";
 
@@ -83,7 +87,7 @@ function AnswerTurn({
   retry,
   busy,
 }: {
-  turn: QuestionEntry;
+  turn: Turn;
   onPlay: (hit: PlayableSegment) => void;
   retry: (question: string) => void;
   busy: boolean;
@@ -93,9 +97,12 @@ function AnswerTurn({
   const hasAnswer = turn.items.some((item) => item.kind === "agent_message");
   return (
     <article className="space-y-3 border-b border-border py-6 first:pt-2 last:border-0">
-      <h3 className="whitespace-pre-wrap break-words font-heading text-lg leading-relaxed">
+      <div
+        aria-label="我的提问"
+        className="ml-auto w-fit max-w-[88%] whitespace-pre-wrap break-words rounded-2xl rounded-br-sm bg-muted px-4 py-2.5 text-sm leading-relaxed"
+      >
         {question}
-      </h3>
+      </div>
       {/* 最终回答跟在本轮过程之后，即使模型在选择工具前已经输出过草稿。 */}
       {[...turn.items]
         .sort((a, b) => Number(a.kind === "agent_message") - Number(b.kind === "agent_message"))
@@ -127,7 +134,7 @@ function AnswerTurn({
             );
           if (item.status === "draft" && (!running || !item.text)) return null;
           return (
-            <div key={item.id} className="space-y-4">
+            <div key={item.id} className="max-w-prose space-y-4">
               <div className="flex items-center gap-2 text-xs font-medium text-primary">
                 <BookOpenText aria-hidden="true" className="size-4" />
                 {item.status === "draft" ? "正在整理回答" : "馆藏回答"}
@@ -166,19 +173,23 @@ function QuestionComposer({
   running,
   submit,
   stop,
+  disabled,
+  canStop,
 }: {
   initialQuestion: string;
   running: boolean;
   submit: (question: string) => void;
   stop: () => void;
+  disabled: boolean;
+  canStop: boolean;
 }) {
   const [question, setQuestion] = useState(initialQuestion);
   return (
     <form
-      className="border-t border-border bg-muted/40 px-5 py-4 sm:px-8"
+      className="border-t border-border bg-muted/40 px-3 py-3 sm:px-4"
       onSubmit={(event) => {
         event.preventDefault();
-        if (running || !question.trim()) return;
+        if (running || disabled || !question.trim()) return;
         submit(question.trim());
         setQuestion("");
       }}
@@ -193,14 +204,14 @@ function QuestionComposer({
         onChange={(e) => setQuestion(e.target.value)}
       />
       <div className="mt-2 flex items-center justify-between gap-3">
-        <span className="text-xs text-muted-foreground">每次独立提问 · 记录仅在本页保留</span>
+        <span className="text-xs text-muted-foreground">问答记录自动保存到当前会话</span>
         {running ? (
-          <Button type="button" variant="outline" onClick={stop}>
+          <Button type="button" variant="outline" disabled={!canStop} onClick={stop}>
             <Square aria-hidden="true" />
             停止回答
           </Button>
         ) : (
-          <Button type="submit" disabled={!question.trim()}>
+          <Button type="submit" disabled={disabled || !question.trim()}>
             <ArrowUp aria-hidden="true" />
             提问
           </Button>
@@ -211,9 +222,21 @@ function QuestionComposer({
 }
 
 export function QuestionPanel({ onPlay }: { onPlay: (hit: PlayableSegment) => void }) {
-  const { entries, ask, stop, running } = useQuestions();
-  const [params] = useSearchParams();
-  const initialQuestion = (params.get("q") ?? "").trim().slice(0, 500);
+  const state = useQuestions();
+  const { entries, ask, stop, running, history, sessionId, initialQuestion } = state;
+  const [showHistory, setShowHistory] = useState(true);
+  const [mobileHistory, setMobileHistory] = useState(false);
+  const listContent = (
+    <SessionList
+      sessions={state.sessions}
+      sessionId={sessionId}
+      removeSession={state.removeSession}
+      open={(id) => {
+        state.selectSession(id);
+        setMobileHistory(false);
+      }}
+    />
+  );
   const list = useRef<HTMLElement>(null);
   const follow = useRef(true);
   useLayoutEffect(() => {
@@ -224,39 +247,111 @@ export function QuestionPanel({ onPlay }: { onPlay: (hit: PlayableSegment) => vo
     void ask(text);
   }
   return (
-    <section
-      aria-label="馆藏问答"
-      className="mx-auto flex min-h-80 max-w-4xl flex-col border border-border bg-background"
-    >
-      <section
-        ref={list}
-        aria-label="问答记录"
-        onScroll={(event) => {
-          const el = event.currentTarget;
-          follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
-        }}
-        className="max-h-[58dvh] min-h-52 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-8"
-      >
-        {entries.length === 0 && (
-          <div className="py-6 sm:py-9">
-            <BookOpenText aria-hidden="true" className="mb-4 size-6 text-primary" />
-            <h2 className="text-xl">向馆藏提问</h2>
-            <p className="mt-2 max-w-prose text-sm text-muted-foreground">
-              可以直接提问，也可以请助手查找馆藏片段。回答附有引用时，点击即可播放。
-            </p>
-          </div>
+    <div>
+      <header className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-heading text-2xl text-foreground">馆藏问答</h1>
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            className="hidden md:inline-flex"
+            aria-expanded={showHistory}
+            onClick={() => setShowHistory(!showHistory)}
+          >
+            <PanelLeft aria-hidden="true" />
+            会话历史
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            className="md:hidden"
+            onClick={() => setMobileHistory(true)}
+          >
+            <PanelLeft aria-hidden="true" />
+            会话历史
+          </Button>
+          <Button size="sm" onClick={() => state.selectSession(null)}>
+            <Plus aria-hidden="true" />
+            新会话
+          </Button>
+        </div>
+      </header>
+      {mobileHistory && (
+        <Modal open title="会话历史" onClose={() => setMobileHistory(false)}>
+          {listContent}
+        </Modal>
+      )}
+      {state.error && (
+        <p role="alert" className="py-2 text-sm">
+          {state.error}
+        </p>
+      )}
+      <div className="flex items-start gap-3">
+        {showHistory && (
+          <aside className="sticky top-20 hidden max-h-[75dvh] w-52 shrink-0 overflow-y-auto rounded border border-border bg-background p-3 md:block">
+            <h2 className="mb-3 text-sm font-medium">会话历史</h2>
+            {listContent}
+          </aside>
         )}
-        {entries.map((turn) => (
-          <AnswerTurn key={turn.key} turn={turn} onPlay={onPlay} busy={running} retry={submit} />
-        ))}
-      </section>
-      <QuestionComposer
-        key={initialQuestion}
-        initialQuestion={initialQuestion}
-        running={running}
-        submit={submit}
-        stop={stop}
-      />
-    </section>
+        <section
+          aria-label="馆藏问答"
+          className="flex min-h-80 min-w-0 flex-1 flex-col rounded border border-border bg-background"
+        >
+          <section
+            ref={list}
+            aria-label="问答记录"
+            onScroll={(event) => {
+              const el = event.currentTarget;
+              follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+            }}
+            className="h-[max(20rem,calc(100dvh-18rem))] min-h-52 overflow-y-auto overscroll-contain px-3 py-4 sm:px-4"
+          >
+            {sessionId && history.isPending && !entries.length && (
+              <output>正在读取问答记录…</output>
+            )}
+            {sessionId && history.isError && (
+              <p role="alert">
+                {errorMessage(history.error)}{" "}
+                <button onClick={() => void history.refetch()}>重试</button>
+              </p>
+            )}
+            {history.hasNextPage && (
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={history.isFetchingNextPage}
+                onClick={() => {
+                  follow.current = false;
+                  void history.fetchNextPage();
+                }}
+              >
+                查看更早的提问
+              </Button>
+            )}
+            {entries.length === 0 && (!sessionId || history.isSuccess) && (
+              <div className="py-6 sm:py-9">
+                <BookOpenText aria-hidden="true" className="mb-4 size-6 text-primary" />
+                <h2 className="text-xl">向馆藏提问</h2>
+                <p className="mt-2 max-w-prose text-sm text-muted-foreground">
+                  可以直接提问，也可以请助手查找馆藏片段。回答附有引用时，点击即可播放。
+                </p>
+              </div>
+            )}
+            {entries.map((turn) => (
+              <AnswerTurn key={turn.id} turn={turn} onPlay={onPlay} busy={running} retry={submit} />
+            ))}
+          </section>
+          <QuestionComposer
+            key={sessionId ?? initialQuestion}
+            initialQuestion={initialQuestion}
+            running={running}
+            submit={submit}
+            stop={stop}
+            disabled={!!sessionId && !history.data && !entries.length}
+            canStop={state.canStop}
+          />
+        </section>
+      </div>
+    </div>
   );
 }

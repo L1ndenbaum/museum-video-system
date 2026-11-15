@@ -17,6 +17,12 @@ export async function* readTurn(stream: AsyncIterable<SseMessage>): AsyncGenerat
       throw new Error("问答协议无效，请重新提问。");
     }
     if (next <= sequence) continue;
+    if (event.type === "turn_snapshot" && next === sequence + 1) {
+      if (event.turn.id !== turn_id || event.turn.version !== version || !event.turn.session_id)
+        throw new Error("问答快照无效，请刷新页面。");
+      yield event.turn;
+      return;
+    }
     if (next !== sequence + 1 || (sequence === 0) !== (event.type === "turn_started")) {
       throw new Error("问答事件不完整，请重新提问。");
     }

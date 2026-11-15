@@ -42,6 +42,16 @@ const delta = frame(4, {
 });
 
 async function mockAccount(page: Page) {
+  await page.route("**/api/v1/qa/sessions/list", (route) =>
+    route.fulfill({
+      json: { code: "SUCCESS", message: "", data: { items: [], next_cursor: null } },
+    }),
+  );
+  await page.route("**/api/v1/qa/sessions/history", (route) =>
+    route.fulfill({
+      json: { code: "SUCCESS", message: "", data: { turns: [], next_before: null } },
+    }),
+  );
   await page.route("**/api/v1/auth/me", (route) =>
     route.fulfill({
       json: {
@@ -56,7 +66,10 @@ async function mockAccount(page: Page) {
 async function openQuestion(page: Page, body: string) {
   await mockAccount(page);
   await page.route("**/api/v1/qa/ask/stream", (route) =>
-    route.fulfill({ contentType: "text/event-stream", body }),
+    route.fulfill({
+      contentType: "text/event-stream",
+      body: body.replaceAll(turnId, route.request().postDataJSON().turn_id),
+    }),
   );
   await page.goto("/workbench/review");
   await page.getByLabel("馆藏问题").fill(question);
@@ -75,7 +88,7 @@ test("序号跳跃时拒绝残缺的回答", async ({ page }) => {
   await expect(page.getByRole("alert")).toContainText("问答事件不完整");
 });
 
-test("重试后的空回答替换原草稿，用户可继续独立提问", async ({ page }) => {
+test("重试后的空回答替换原草稿，后续请求沿用同一会话", async ({ page }) => {
   const empty = frame(5, {
     type: "item_updated",
     item: { kind: "agent_message", id: answerId, status: "completed", text: "" },
@@ -86,10 +99,14 @@ test("重试后的空回答替换原草稿，用户可继续独立提问", async
   );
   await expect(page.getByText(/现有视频片段不足/)).toBeVisible();
   await expect(page.getByText("未经校验的草稿")).toHaveCount(0);
-  await page.getByLabel("馆藏问题").fill("下一个独立问题");
+  await page.getByLabel("馆藏问题").fill("接着问一个问题");
   const pending = page.waitForRequest("**/api/v1/qa/ask/stream");
   await page.getByRole("button", { name: "提问", exact: true }).click();
-  expect((await pending).postDataJSON()).toEqual({ question: "下一个独立问题" });
+  expect((await pending).postDataJSON()).toMatchObject({
+    question: "接着问一个问题",
+    session_id: "8231eab2-571b-4268-9341-c42245378861",
+    turn_id: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-7/),
+  });
   await expect(page.getByText(/现有视频片段不足/)).toHaveCount(2);
 });
 
@@ -191,6 +208,38 @@ test("检索步骤读取工具结果，点击引用按片段 ID 请求播放", a
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "找到 2 个候选片段" }).click();
   await expect(page.getByRole("button", { name: /未引用.mp4/ })).toHaveCount(0);
+  const sessionId = new URL(page.url()).searchParams.get("session");
+  await page.route("**/api/v1/qa/sessions/history", (route) =>
+    route.fulfill({
+      json: {
+        code: "SUCCESS",
+        message: "",
+        data: {
+          next_before: null,
+          turns: [
+            {
+              id: turnId,
+              session_id: sessionId,
+              version: 4,
+              status: "completed",
+              items: [
+                { id: "user-item", kind: "user_message", text: question },
+                { ...tool, status: "completed", result_text: JSON.stringify([hit]) },
+                {
+                  id: answerId,
+                  kind: "agent_message",
+                  status: "completed",
+                  text: "片中演示了蜡模。[制作蜡模](#source-2)",
+                },
+              ],
+            },
+          ],
+        },
+      },
+    }),
+  );
+  await page.reload();
+  await expect(page.getByLabel("我的提问")).toHaveText(question);
   const playback = page.waitForRequest("**/api/v1/segments/playback");
   await page.getByRole("button", { name: "铸造.mp4 0:30 – 0:46" }).click();
   expect((await playback).postDataJSON()).toEqual({ segment_id: hit.segment_id });
