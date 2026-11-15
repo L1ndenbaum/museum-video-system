@@ -12,9 +12,11 @@ depends_on = None
 def upgrade() -> None:
     op.create_table(
         "accounts",
-        sa.Column("id", sa.Uuid(), primary_key=True),
-        sa.Column("username", sa.String(32), nullable=False, unique=True),
-        sa.Column("password_hash", sa.String(255), nullable=False),
+        sa.Column("id", sa.Uuid(), primary_key=True, comment="账号标识"),
+        sa.Column(
+            "username", sa.String(32), nullable=False, unique=True, comment="规范化后的唯一登录名"
+        ),
+        sa.Column("password_hash", sa.String(255), nullable=False, comment="用于认证的密码哈希"),
     )
 
 

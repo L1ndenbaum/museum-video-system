@@ -9,6 +9,6 @@ from museum.shared.db.db import Base
 class Account(Base):
     __tablename__ = "museum_accounts"
 
-    id: Mapped[UUID] = mapped_column(primary_key=True)
-    username: Mapped[str] = mapped_column(String(32), unique=True)
-    password_hash: Mapped[str] = mapped_column(String(255))
+    id: Mapped[UUID] = mapped_column(primary_key=True, comment="账号标识")
+    username: Mapped[str] = mapped_column(String(32), unique=True, comment="规范化后的唯一登录名")
+    password_hash: Mapped[str] = mapped_column(String(255), comment="用于认证的密码哈希")

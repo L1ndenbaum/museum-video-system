@@ -5,6 +5,7 @@
 | 本次触及的内容 | 开发规则 |
 | --- | --- |
 | Python 模块、数据库、HTTP API、日志或对象存储 | [后端](docs/dev-rules/backend.md) |
+| 表结构、ORM 映射、数据库事务或 Alembic 迁移 | [数据库](docs/dev-rules/database.md) |
 | React 页面、组件、状态或生成的 DTO | [前端](docs/dev-rules/frontend.md) |
 | 判断是否补测、编写、修改或运行测试 | [测试](docs/dev-rules/testing.md) |
 | 网关、Caddy、Docker 构建或环境变量 | [部署与网关](docs/dev-rules/deployment.md) |

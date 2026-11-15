@@ -10,10 +10,19 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.add_column("videos", sa.Column("owner_id", sa.Uuid(), sa.ForeignKey("accounts.id")))
-    op.add_column("videos", sa.Column("request_id", sa.Uuid()))
-    op.add_column("videos", sa.Column("multipart_id", sa.String(1024)))
-    op.add_column("videos", sa.Column("part_size", sa.Integer()))
+    op.add_column(
+        "videos",
+        sa.Column(
+            "owner_id", sa.Uuid(), sa.ForeignKey("accounts.id"), comment="上传账号，早期视频可为空"
+        ),
+    )
+    op.add_column(
+        "videos", sa.Column("request_id", sa.Uuid(), comment="同一账号发起上传的幂等标识")
+    )
+    op.add_column(
+        "videos", sa.Column("multipart_id", sa.String(1024), comment="对象存储的分片上传标识")
+    )
+    op.add_column("videos", sa.Column("part_size", sa.Integer(), comment="每个非末尾分片的字节数"))
     op.create_unique_constraint("uq_videos_upload_request", "videos", ["owner_id", "request_id"])
 
 
