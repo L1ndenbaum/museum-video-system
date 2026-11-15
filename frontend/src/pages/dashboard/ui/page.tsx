@@ -40,14 +40,14 @@ function LiveDashboard() {
         <StatCard
           label="影像证据"
           value="—"
-          hint="等待片段与关键帧能力"
+          hint="在 AI 编目台按内容检索片段"
           icon="ri-links-line"
           tone="accent"
         />
         <StatCard
           label="待审校"
           value="—"
-          hint="自动编目尚未启动"
+          hint="人工审校尚未开放"
           icon="ri-file-text-line"
           tone="secondary"
         />
@@ -104,8 +104,8 @@ function LiveDashboard() {
           <ol className="space-y-6 py-3">
             {[
               { title: "原始视频入库", desc: "上传、对象校验与版本登记", state: "已开放" },
-              { title: "AI 理解与编目", desc: "关键帧、摘要与标准标签", state: "待开放" },
-              { title: "知识关联与检索", desc: "时间片段、知识点与文本检索", state: "待开放" },
+              { title: "AI 理解与编目", desc: "关键帧、转写、摘要与标签", state: "自动处理" },
+              { title: "视频片段检索", desc: "搜索内容并定位播放", state: "已接入" },
             ].map((step, i) => (
               <li key={step.title} className="flex gap-4">
                 <span className="font-label text-sm text-primary-700">0{i + 1}</span>

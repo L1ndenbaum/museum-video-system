@@ -35,6 +35,11 @@ export function useVideoLibrary() {
   });
   const videos = useQuery({
     queryKey: ["videos", page],
+    refetchInterval: (query) =>
+      info.data?.analysis_enabled &&
+      query.state.data?.items.some((v) => ["queued", "running"].includes(v.analysis_status))
+        ? 5000
+        : false,
     queryFn: () => videoApi.requestVideos({ body: { limit: 20, offset: page * 20 } }),
   });
 

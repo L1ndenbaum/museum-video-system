@@ -56,7 +56,8 @@ export default function Topbar({
   const handleSearch = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const trimmed = keyword.trim();
-    navigate(trimmed ? `/workbench/assets?q=${encodeURIComponent(trimmed)}` : "/workbench/assets");
+    const path = mode === "demo" ? "/workbench/assets" : "/workbench/review";
+    navigate(trimmed ? `${path}?q=${encodeURIComponent(trimmed)}` : path);
   };
 
   return (
@@ -100,7 +101,7 @@ export default function Topbar({
             type="search"
             value={keyword}
             onChange={(event) => setKeyword(event.target.value)}
-            placeholder="搜索当前页视频文件名"
+            placeholder={mode === "demo" ? "搜索当前页视频文件名" : "搜索视频片段"}
             aria-label="全局搜索"
             className="h-9 w-56 rounded border border-foreground-950/12 bg-background-100/70 pl-9 pr-3 text-sm text-foreground-800 outline-none transition-colors placeholder:text-foreground-400 focus:border-primary-400 focus:bg-background-50 lg:w-72"
           />

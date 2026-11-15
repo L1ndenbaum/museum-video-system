@@ -8,6 +8,10 @@ import type {
   ListVideosResponse,
   SystemInfo,
   VideoResponse,
+  SearchSegmentsRequest,
+  SearchSegmentsResponse,
+  PlaySegmentRequest,
+  SegmentPlayback,
 } from "@/shared/api/generated";
 import { http } from "@/shared/api/http";
 
@@ -25,3 +29,9 @@ export const requestAbortUpload = http.post<CompleteUploadRequest, null>(
   "/uploads/multipart/abort",
 );
 export const requestVideos = http.post<ListVideosRequest, ListVideosResponse>("/videos/list");
+
+export const requestSegments = http.post<SearchSegmentsRequest, SearchSegmentsResponse>(
+  "/segments/search",
+);
+export const requestPlayback = http.post<PlaySegmentRequest, SegmentPlayback>("/segments/playback");
+export const requestRetryAnalysis = http.post<CompleteUploadRequest, null>("/analysis/retry");

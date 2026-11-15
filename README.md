@@ -1,7 +1,7 @@
 # 博物馆视频资料系统
 
 面向「上传视频 → 提取关键帧 → 标签分类 → 多模态 embedding → 文本检索」的模块化单体。
-现已支持账号注册、Redis 会话登录和视频上传入库。模型分析、检索和按馆藏授权待开发。
+支持注册登录、分片上传、后台视频分析、按文本搜索馆藏片段和定位播放。
 
 ## 当前能力
 
@@ -34,7 +34,13 @@ docker compose --env-file .env.local up -d --build --wait
 首次启动会创建 PostgreSQL 表和私有存储桶，配置版本控制与准确的 CORS origin。
 无需构建代理时，`BUILD_HTTP_PROXY` 和 `BUILD_HTTPS_PROXY` 可留空或省略。使用宿主代理时，两项均可填 `http://host.docker.internal:9090`。构建使用 Docker 默认网络，代理需监听 Docker 网桥可达的地址。
 本地视频上传走 `浏览器 → Go 网关 → RustFS`。生产的对象域名由系统 Caddy 转发到网关。
-前端显示的「已入库」只表示文件已验证并登记，**不表示完成分析或可被语义检索**。
+### 启用视频分析
+
+在实际使用的 `.env.local` 或 `.env.prod` 填写北京地域百炼密钥 `MUSEUM_ANALYSIS_API_KEY`。将授权处理的画面、音频、相关文本和搜索词发送至该地域的百炼服务。模型分别为 `qwen3-asr-flash`、`qwen3-vl-plus`、`qwen3-vl-embedding`。后台和在线查询均需能访问 `MUSEUM_ANALYSIS_ENDPOINT`。本地无需 GPU，也无需开放 RustFS 给模型服务。
+
+首次启动或更新镜像使用上方完整 Compose 命令。只更换密钥时执行 `docker compose --env-file .env.local up -d backend worker`。留空仍可上传，新旧已确认的视频任务均保存在 PostgreSQL，配置密钥并重建这两个容器后会自动处理积压视频并产生 API 用量。
+
+在 **媒资库** 查看等待分析、分析中、失败原因和可检索状态。点击 **检索片段** 或在顶栏输入自然语言，结果展示时间、分类、标签、片段摘要和讲解转写。点击时间按钮即可从该位置播放。当前使用登录用户共享的馆藏读取范围。
 
 ```sh
 # 停止服务，保留数据库与对象存储卷
@@ -51,7 +57,7 @@ python3 scripts/smoke_upload.py /absolute/path/to/sample.mp4
 backend/              Python 服务、迁移和 API 契约测试
   src/museum/api/     路由装配、系统信息和健康检查
   src/museum/shared/  配置组装、HTTP 信封与错误处理、日志、数据库连接、对象存储
-  src/museum/modules/ 账号、视频上传与入库，各业务模块在 config.py 声明配置
+  src/museum/modules/ 账号、视频上传、片段分析与检索，各业务模块在 config.py 声明配置
 gateway/              SDK 路由装配、S3 签名 Host 适配
 frontend/             React 应用、生成的 API 类型与静态容器 Caddyfile
 contracts/            导出的 OpenAPI JSON
@@ -109,7 +115,10 @@ Compose 按根环境文件的 `MUSEUM_ENVIRONMENT` 读取 `gateway/.env.local.ex
 | `POST /api/v1/uploads/multipart/part` | 签发指定分片的 PUT URL |
 | `POST /api/v1/uploads/multipart/complete` | 校验清单、合并、校验成品并幂等确认入库 |
 | `POST /api/v1/uploads/multipart/abort` | 放弃本账号未完成的任务并释放分片 |
-| `POST /api/v1/videos/list` | 分页列出已入库视频 |
+| `POST /api/v1/videos/list` | 分页列出已入库视频及处理状态 |
+| `POST /api/v1/segments/search` | 按文本检索已发布版本的片段 |
+| `POST /api/v1/segments/playback` | 读取给定片段的起止时间及版本化播放地址 |
+| `POST /api/v1/analysis/retry` | 重试已失败的分析任务 |
 
 OpenAPI、健康检查使用 GET；对象传输保留原生 S3 的 PUT / GET / HEAD / OPTIONS 和响应格式。
 正式媒资页按 8 MiB 分片，最多同时上传 3 片，单文件默认上限 2 GiB。暂停或网络中断后可继续；刷新或重新打开页面后，在同一浏览器、同一账号下重选原文件，可在 7 天内跳过已收到的分片。如果只剩合并确认，点击重试即可。旧版单次 PUT 接口继续支持升级前的调用方。
@@ -132,7 +141,7 @@ const result = await videoApi.requestVideos({ body: { limit: 20, offset: 0 } });
 HTTP 服务通过 Dishka 在应用生命周期内打开、复用和关闭 Stellarmesh `AsyncClient`。SDK 分别配置内部存储端点和浏览器签名端点，负责签名、对象元数据与桶连通性检查。
 桶创建、CORS 和版本控制属于 SDK 明确排除的管理能力，继续由独立 `storage-init` 命令使用 Boto3 管理 API 完成。原有对象键和已登记版本保持兼容。
 
-容器统一通过 `python -m museum` 启动，由该入口为应用与 Uvicorn 装配日志。初始化命令和 Alembic 使用相同 Formatter：
+HTTP 容器通过 `python -m museum` 启动，worker 通过 `python -m museum.modules.analysis.worker` 启动。初始化命令和 Alembic 使用相同 Formatter：
 
 | 配置 | 行为 |
 | --- | --- |

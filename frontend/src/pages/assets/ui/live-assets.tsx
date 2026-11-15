@@ -1,7 +1,9 @@
 import { useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useVideoLibrary } from "../model/use-video-library";
 import { errorMessage, sizeLabel } from "@/shared/lib/file";
+import { useMutation } from "@tanstack/react-query";
+import * as videoApi from "@/entities/video";
 import { Button } from "@/shared/ui/button";
 import { EmptyState, Modal, PageHeader, Panel, StatCard, inputClass } from "@/shared/ui/primitives";
 
@@ -29,6 +31,11 @@ export default function LiveAssets() {
   const items = (videos.data?.items ?? []).filter((video) =>
     video.filename.toLowerCase().includes(query.trim().toLowerCase()),
   );
+  const retry = useMutation({
+    mutationFn: (id: string) => videoApi.requestRetryAnalysis({ body: { video_id: id } }),
+    onSuccess: () => videos.refetch(),
+  });
+  const states = { queued: "等待分析", running: "分析中", failed: "分析失败", ready: "可检索" };
   const busy = upload.isPending || discard.isPending;
   const pendingConfirmation = checkpoint?.canConfirm;
   const closeUpload = () => {
@@ -42,6 +49,9 @@ export default function LiveAssets() {
         description="保存馆藏视频原始资料。从可靠入库开始，为内容理解、编目与知识关联建立基础。"
         actions={
           <>
+            <Link to="/workbench/review" className="self-center text-sm text-primary-700">
+              检索片段 →
+            </Link>
             <Button
               variant="outline"
               onClick={() => void videos.refetch()}
@@ -66,8 +76,10 @@ export default function LiveAssets() {
         />
         <StatCard
           label="内容分析"
-          value="待开放"
-          hint="尚未启动自动编目"
+          value={info.data ? (info.data.analysis_enabled ? "已启用" : "待配置") : "—"}
+          hint={
+            info.data?.analysis_enabled ? "上传后自动提取和索引片段" : "配置百炼密钥后处理排队素材"
+          }
           icon="ri-file-text-line"
           tone="foreground"
         />
@@ -86,6 +98,7 @@ export default function LiveAssets() {
           tone="foreground"
         />
       </div>
+      {retry.isError && <p role="alert">{errorMessage(retry.error)}</p>}
       <Panel
         title="素材列表"
         subtitle={videos.data ? `共 ${videos.data.total} 条 · 每页 20 条` : "读取资料库"}
@@ -172,8 +185,13 @@ export default function LiveAssets() {
                             {video.filename}
                           </p>
                           <p className="mt-1 font-label text-[11px] text-foreground-500">
-                            {video.content_type}
+                            {video.category ?? video.content_type}
                           </p>
+                          {!!video.tags?.length && (
+                            <p className="mt-1 text-xs text-primary-700">
+                              {video.tags.join(" · ")}
+                            </p>
+                          )}
                         </div>
                       </div>
                     </td>
@@ -182,8 +200,21 @@ export default function LiveAssets() {
                     </td>
                     <td className="px-4 py-4">
                       <span className="whitespace-nowrap rounded border border-primary-200 bg-primary-50 px-2 py-1 text-primary-700">
-                        已入库
+                        {states[video.analysis_status]}
                       </span>
+                      {video.analysis_error && (
+                        <p className="mt-2 text-xs text-foreground-600">{video.analysis_error}</p>
+                      )}
+                      {video.can_retry && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={retry.isPending}
+                          onClick={() => retry.mutate(video.id)}
+                        >
+                          重试分析
+                        </Button>
+                      )}
                     </td>
                     <td className="whitespace-nowrap px-4 py-4 font-label text-foreground-500">
                       {new Date(video.uploaded_at ?? video.created_at).toLocaleString("zh-CN")}
@@ -195,7 +226,7 @@ export default function LiveAssets() {
           </div>
         )}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-foreground-950/10 px-4 py-3 text-xs">
-          <span className="text-foreground-500">已入库表示文件已保存；内容分析尚未开始。</span>
+          <span className="text-foreground-500">分析完成后，可按画面或讲解内容检索片段。</span>
           <div className="flex items-center gap-3">
             <Button
               variant="outline"
