@@ -3,16 +3,16 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"github.com/L1ndenbaum/stellarmesh-sdk/sdk/go/gateway/sessionauth"
 	"io"
 	"net/http"
 	"net/url"
-	"strconv"
 	"strings"
 	"time"
 
 	sdk "github.com/L1ndenbaum/stellarmesh-sdk/sdk/go/gateway"
+	"github.com/L1ndenbaum/stellarmesh-sdk/sdk/go/gateway/sessionauth"
 )
 
 type envelope struct {
@@ -27,27 +27,10 @@ func respond(w http.ResponseWriter, status int, data envelope) {
 	_ = json.NewEncoder(w).Encode(data)
 }
 
-// SDK 默认把 Host 改成内部上游；S3 SigV4 必须使用签名时的公网 Host。
-// 仅恢复配置中的固定 Host，不能相信请求自带的转发头或任意主机名。
-type storageTransport struct {
-	base         http.RoundTripper
-	internalHost string
-	publicHost   string
-}
-
-func (t storageTransport) RoundTrip(r *http.Request) (*http.Response, error) {
-	if r.URL.Host == t.internalHost {
-		r = r.Clone(r.Context())
-		r.Host = t.publicHost
-	}
-	return t.base.RoundTrip(r)
-}
-
 func NewHandler(c Config, store sessionStore, redisReady func(context.Context) error) (http.Handler, error) {
 	if err := c.Validate(); err != nil {
 		return nil, err
 	}
-	internal, _ := url.Parse(c.StorageURL)
 	public, _ := url.Parse(c.StoragePublicURL)
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.ResponseHeaderTimeout = 30 * time.Second
@@ -60,25 +43,19 @@ func NewHandler(c Config, store sessionStore, redisReady func(context.Context) e
 	if err != nil {
 		return nil, err
 	}
-	routes := []sdk.Route{}
-	for i, path := range c.PublicPaths {
-		routes = append(routes, sdk.Route{
-			Name: "public_" + strconv.Itoa(i), Match: sdk.RouteMatch{ExactPath: path},
-			Upstream: "backend", Access: sdk.AccessPublic, MaxBodyBytes: 1 << 20,
-		})
-	}
-	routes = append(routes,
-		sdk.Route{Name: "api", Match: sdk.RouteMatch{PathPrefix: "/api/"}, Upstream: "backend", Access: sdk.AccessProtected, MaxBodyBytes: 1 << 20},
+	routes := []sdk.Route{
+		{Name: "public_api", Match: sdk.RouteMatch{ExactPaths: c.PublicPaths}, Upstream: "backend", Access: sdk.AccessPublic, MaxBodyBytes: 1 << 20},
+		{Name: "api", Match: sdk.RouteMatch{PathPrefix: "/api/"}, Upstream: "backend", Access: sdk.AccessProtected, MaxBodyBytes: 1 << 20},
 		// SDK 的 UploadPart 只签编号和 uploadId。入口限制单个分片的传输体积；
 		// 合并前由后端检查实际分片尺寸（含末片），旧单次 PUT 使用原有整文件上限。
-		sdk.Route{Name: "upload-part", Match: sdk.RouteMatch{
+		{Name: "upload-part", Match: sdk.RouteMatch{
 			PathPrefix: "/" + c.Bucket + "/videos/multipart/", Methods: []string{"PUT"},
 		}, Upstream: "storage", Access: sdk.AccessPublic, MaxBodyBytes: min(int64(8<<20), c.UploadMaxBytes)},
-		sdk.Route{Name: "objects", Match: sdk.RouteMatch{
+		{Name: "objects", Match: sdk.RouteMatch{
 			PathPrefix: "/" + c.Bucket + "/videos/", Methods: []string{"PUT", "GET", "HEAD", "OPTIONS"},
 		}, Upstream: "storage", Access: sdk.AccessPublic, MaxBodyBytes: c.UploadMaxBytes},
-	)
-	backend, _ := url.Parse(c.BackendURL)
+	}
+	privateHeaders := sdk.HeaderPolicy{Remove: []string{"Cookie", loginIdentityHeader}}
 	csrf := http.NewCrossOriginProtection()
 	return sdk.New(
 		sdk.WithRoutes(routes...),
@@ -88,15 +65,22 @@ func NewHandler(c Config, store sessionStore, redisReady func(context.Context) e
 			return sdk.PolicyDecision{Allowed: req.Route.Upstream == "storage" || csrf.Check(r) == nil}, nil
 		})),
 		sdk.WithUpstreams(
-			sdk.Upstream{Name: "backend", URL: c.BackendURL},
-			sdk.Upstream{Name: "storage", URL: c.StorageURL},
+			sdk.Upstream{
+				Name: "backend", URL: c.BackendURL, RequestHeaders: privateHeaders,
+				ResponseHeaders: sdk.HeaderPolicy{Remove: []string{loginIdentityHeader}},
+				ResponseHook:    sessionResponseHook(store, c.SessionTTL, c.CookieSecure),
+			},
+			// SigV4 包含公网 Host 和端口，连接仍使用 RustFS 的内网地址。
+			sdk.Upstream{Name: "storage", URL: c.StorageURL, Host: public.Host, RequestHeaders: privateHeaders},
 		),
-		sdk.WithTransport(sessionTransport{
-			base: storageTransport{transport, internal.Host, public.Host}, backendHost: backend.Host,
-			store: store, ttl: c.SessionTTL, secure: c.CookieSecure,
-		}),
-		sdk.WithSlogAccessLogger(sdk.SlogAccessLoggerConfig{}),
+		sdk.WithTransport(transport),
+		sdk.WithSlogAccessLogger(sdk.SlogAccessLoggerConfig{UseRoutePath: true}),
 		sdk.WithErrorResponder(sdk.ErrorResponderFunc(func(w http.ResponseWriter, _ *http.Request, e sdk.GatewayError) {
+			if errors.Is(e.Cause, errSessionUnavailable) {
+				w.Header().Set("Cache-Control", "no-store")
+				respond(w, http.StatusServiceUnavailable, envelope{Code: "SESSION_UNAVAILABLE", Message: "会话服务暂不可用"})
+				return
+			}
 			respond(w, e.Status, envelope{Code: "GATEWAY_" + strings.ToUpper(e.Code), Message: e.Message})
 		})),
 		sdk.WithHealth(sdk.HealthConfig{

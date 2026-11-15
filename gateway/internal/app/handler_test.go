@@ -47,13 +47,16 @@ func TestRoutesAndSignedObjectTransport(t *testing.T) {
 	for _, tc := range []struct {
 		method, path, body string
 		status             int
+		errorCode          string
 	}{
-		{"POST", "/api/v1/videos/list", "{}", 401},
-		{"PUT", "/museum-media/videos/id/a%20b?X-Amz-Signature=test%2Bvalue&X-Amz-SignedHeaders=host", "video", 200},
-		{"DELETE", "/museum-media/videos/id/source", "", 404},
-		{"GET", "/museum-media/", "", 404},
-		{"GET", "/missing", "", 404},
-		{"GET", "/health/live", "", 200},
+		{"POST", "/api/v1/videos/list", "{}", 401, "GATEWAY_MISSING_CREDENTIAL"},
+		// 后端返回 200 但缺少可信登录身份时，不能把上游成功响应交给浏览器。
+		{"POST", loginPath, "{}", 503, "SESSION_UNAVAILABLE"},
+		{"PUT", "/museum-media/videos/id/a%20b?X-Amz-Signature=test%2Bvalue&X-Amz-SignedHeaders=host", "video", 200, ""},
+		{"DELETE", "/museum-media/videos/id/source", "", 404, "GATEWAY_ROUTE_NOT_FOUND"},
+		{"GET", "/museum-media/", "", 404, "GATEWAY_ROUTE_NOT_FOUND"},
+		{"GET", "/missing", "", 404, "GATEWAY_ROUTE_NOT_FOUND"},
+		{"GET", "/health/live", "", 200, ""},
 	} {
 		t.Run(tc.method+tc.path, func(t *testing.T) {
 			r := httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body))
@@ -67,7 +70,7 @@ func TestRoutesAndSignedObjectTransport(t *testing.T) {
 				if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil {
 					t.Fatal(err)
 				}
-				if len(result) != 3 || result["data"] != nil || result["code"] == "SUCCESS" {
+				if len(result) != 3 || result["data"] != nil || result["code"] != tc.errorCode {
 					t.Fatal(result)
 				}
 			}
