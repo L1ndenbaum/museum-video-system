@@ -20,10 +20,45 @@ test("注册后登录回到原工作台，退出后深链重新要求登录", as
   await expect(page.getByRole("heading", { name: "媒资库" })).toBeVisible();
   await page.reload();
   await expect(page.getByText(username, { exact: true }).first()).toBeVisible();
-  await page.getByRole("button", { name: "退出登录" }).click();
+  await page.getByRole("banner").getByRole("button", { name: "退出登录" }).click();
   await expect(page).toHaveURL(origin + "/login");
   await page.goto(origin + "/workbench/assets");
   await expect(page.getByRole("heading", { name: "登录工作台" })).toBeVisible();
+});
+
+test("侧栏退出成功后返回首页，再点编目卡片需要重新登录", async ({ page }) => {
+  await page.route("**/api/v1/auth/me", (route) =>
+    route.fulfill({
+      json: { code: "SUCCESS", message: "", data: { id: randomUUID(), username: "reader" } },
+    }),
+  );
+  await page.goto("/workbench/knowledge");
+  const logout = page.getByRole("complementary").getByRole("button", { name: "退出登录" });
+  await expect(logout).toBeVisible();
+  await page.route("**/api/v1/auth/logout", (route) =>
+    route.fulfill({
+      status: 503,
+      json: { code: "SESSION_UNAVAILABLE", message: "会话服务暂不可用", data: null },
+    }),
+  );
+  await logout.click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page).toHaveURL(/\/workbench\/knowledge$/);
+
+  await page.route("**/api/v1/auth/logout", async (route) => {
+    await page.route("**/api/v1/auth/me", (me) =>
+      me.fulfill({
+        status: 401,
+        json: { code: "SESSION_REQUIRED", message: "请先登录", data: null },
+      }),
+    );
+    await route.fulfill({ json: { code: "SUCCESS", message: "", data: null } });
+  });
+  await logout.click();
+  await expect(page).toHaveURL("/");
+  await page.getByRole("link", { name: /AI 编目工作台/ }).click();
+  await expect(page.getByRole("heading", { name: "登录工作台" })).toBeVisible();
+  await expect(page).toHaveURL("/login?next=%2Fworkbench%2Freview");
 });
 
 test("同一账号第 4 次登录淘汰最早会话，退出只撤销当前会话", async ({ playwright }) => {

@@ -1,5 +1,6 @@
 import { NavLink } from "react-router-dom";
 import BrandMark from "@/shared/ui/brand-mark";
+import { Logout } from "@/features/account-session";
 import { useWorkspace } from "@/features/catalog-workspace";
 
 const navGroups = [
@@ -140,13 +141,17 @@ export default function Sidebar({
               {mode === "demo" ? "示例机构 · 社会教育部" : "已登录"}
             </p>
           </div>
-          <NavLink
-            to="/"
-            aria-label="返回首页"
-            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded text-inverse-foreground/65 transition-colors hover:bg-inverse-foreground/10 hover:text-inverse-foreground"
-          >
-            <i aria-hidden="true" className="ri-logout-box-r-line text-sm leading-none" />
-          </NavLink>
+          {mode === "live" ? (
+            <Logout placement="sidebar" />
+          ) : (
+            <NavLink
+              to="/"
+              aria-label="返回首页"
+              className="flex h-7 w-7 cursor-pointer items-center justify-center rounded text-inverse-foreground/65 transition-colors hover:bg-inverse-foreground/10 hover:text-inverse-foreground"
+            >
+              <i aria-hidden="true" className="ri-home-line text-sm leading-none" />
+            </NavLink>
+          )}
         </div>
       </div>
     </aside>
