@@ -6,7 +6,6 @@ from sqlalchemy import (
     JSON,
     ColumnElement,
     DateTime,
-    ForeignKey,
     Index,
     String,
     Text,
@@ -30,9 +29,7 @@ class AnalysisJob(Base):
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, comment="分析任务标识")
-    video_id: Mapped[UUID] = mapped_column(
-        ForeignKey("museum_videos.id", ondelete="CASCADE"), comment="待分析的视频标识"
-    )
+    video_id: Mapped[UUID] = mapped_column(comment="待分析的视频标识")
     source_version: Mapped[str] = mapped_column(String(255), comment="该任务读取的原片版本")
     pipeline: Mapped[str] = mapped_column(String(64), comment="分析流程版本")
     status: Mapped[AnalysisStatus] = mapped_column(
@@ -59,9 +56,7 @@ class Segment(Base):
     __table_args__ = (UniqueConstraint("job_id", "start_ms"),)
 
     id: Mapped[UUID] = mapped_column(primary_key=True, comment="可检索片段标识")
-    job_id: Mapped[UUID] = mapped_column(
-        ForeignKey("museum_analysis_jobs.id", ondelete="CASCADE"), comment="生成片段的分析任务标识"
-    )
+    job_id: Mapped[UUID] = mapped_column(comment="生成片段的分析任务标识")
     start_ms: Mapped[int] = mapped_column(comment="片段起点，距视频开头的毫秒数")
     end_ms: Mapped[int] = mapped_column(comment="片段终点，距视频开头的毫秒数")
     frame_times_ms: Mapped[list[int]] = mapped_column(

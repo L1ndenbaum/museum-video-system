@@ -193,9 +193,30 @@ def test_openapi_and_error_envelope(api):
     assert client.get("/health/ready").status_code == 200
 
 
+def test_multipart_rejects_a_stale_account_before_allocating_storage(api):
+    client, storage, _ = api
+    storage.begin = AsyncMock()
+    response = client.post(
+        "/api/v1/uploads/multipart/start",
+        headers={"X-User-ID": str(uuid4())},
+        json={
+            "request_id": str(uuid4()),
+            "filename": "clip.mp4",
+            "content_type": "video/mp4",
+            "size_bytes": 42,
+        },
+    )
+    assert response.status_code == 401
+    assert response.json()["code"] == "ACCOUNT_NOT_FOUND"
+    storage.begin.assert_not_awaited()
+
+
 def test_multipart_recovers_merge_after_lost_storage_response(api):
     client, storage, _ = api
-    headers = {"X-User-ID": str(uuid4())}
+    account = client.post(
+        "/api/v1/auth/register", json={"username": "uploader", "password": "test-password"}
+    )
+    headers = {"X-User-ID": account.json()["data"]["id"]}
     storage.begin = AsyncMock(return_value="upload-id")
     storage.parts = AsyncMock(side_effect=[[StoredPart(1, 42, '"etag"')], ObjectNotFoundError()])
     storage.merge = AsyncMock(side_effect=StorageUnavailableError)
