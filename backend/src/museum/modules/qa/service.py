@@ -1,11 +1,12 @@
-import asyncio
-from collections.abc import Awaitable, Callable
+import logging
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from dataclasses import dataclass
 from typing import Annotated
+from uuid import uuid4
 
 from pydantic import BaseModel, Field
-from pydantic_ai import Agent, ModelRetry, RunContext, ToolOutput
-from pydantic_ai.exceptions import AgentRunError
+from pydantic_ai import Agent, AgentRunResultEvent, ModelRetry, RunContext, ToolOutput
+from pydantic_ai.exceptions import AgentRunError, RunTimedOut
 from pydantic_ai.models import Model
 from pydantic_ai.settings import ModelSettings
 from pydantic_ai.usage import UsageLimits
@@ -15,7 +16,9 @@ from museum.modules.analysis.contracts import (
     SearchSegmentsResponse,
     SegmentHit,
 )
-from museum.modules.qa.contracts import AnswerParagraph, QuestionAnswer, QuestionText
+from museum.modules.qa.contracts import AnswerParagraph, QAEvent, QAStreamEvent, QuestionText
+from museum.modules.qa.projector import QuestionProjector
+from museum.shared.agent.protocol import TurnCompleted, TurnFailed, TurnStarted, UserMessage
 from museum.shared.http.contracts import AppError
 
 type SegmentSearch = Callable[[SearchSegmentsRequest], Awaitable[SearchSegmentsResponse]]
@@ -91,25 +94,50 @@ class QuestionService:
         self.agent = agent
         self.search = search
 
-    async def ask(self, question: str) -> QuestionAnswer:
-        evidence = Evidence(self.search)
-        try:
-            async with asyncio.timeout(55):
-                result = await self.agent.run(
-                    question, deps=evidence, usage_limits=UsageLimits(request_limit=4)
-                )
-        except TimeoutError:
-            raise AppError("QA_TIMEOUT", "问答超时，请稍后重试", 503) from None
-        except AgentRunError:
-            raise AppError("QA_UNAVAILABLE", "暂时无法生成有依据的回答，请重试", 503) from None
+    async def stream(self, question: str) -> AsyncGenerator[QAStreamEvent]:
+        turn_id = uuid4()
+        sequence = 0
 
-        # 播放定位只取自本次查询的数据库记录；模型只能选择局部序号。
-        hits = evidence.hits or []
-        return QuestionAnswer(
-            paragraphs=[
-                AnswerParagraph(
-                    text=p.text, citations=[hits[n - 1] for n in dict.fromkeys(p.sources)]
-                )
-                for p in result.output.paragraphs
-            ]
+        def frame(event: QAEvent) -> QAStreamEvent:
+            nonlocal sequence
+            sequence += 1
+            return QAStreamEvent(turn_id=turn_id, sequence=sequence, event=event)
+
+        yield frame(TurnStarted(user=UserMessage(id="question", text=question)))
+        evidence = Evidence(self.search)
+        projector = QuestionProjector()
+        try:
+            async with self.agent.run_stream_events(
+                question, deps=evidence, usage_limits=UsageLimits(request_limit=4), timeout=55
+            ) as events:
+                async for event in events:
+                    if isinstance(event, AgentRunResultEvent):
+                        # 引用只从本轮命中集还原，在输出校验成功之前不签发可播放引用。
+                        hits = evidence.hits or []
+                        paragraphs = [
+                            AnswerParagraph(
+                                text=p.text,
+                                citations=[hits[n - 1] for n in dict.fromkeys(p.sources)],
+                            )
+                            for p in event.result.output.paragraphs
+                        ]
+                        yield frame(projector.snapshot(paragraphs, final=True))
+                    else:
+                        for update in projector.project(event, evidence.hits):
+                            yield frame(update)
+        except RunTimedOut:
+            failure = TurnFailed(code="QA_TIMEOUT", message="问答超时，请稍后重试")
+        except AppError as exc:
+            failure = TurnFailed(code=exc.code, message=exc.message)
+        except AgentRunError:
+            failure = TurnFailed(code="QA_UNAVAILABLE", message="暂时无法生成有依据的回答，请重试")
+        except Exception:
+            logging.getLogger(__name__).exception("问答执行失败", extra={"turn_id": str(turn_id)})
+            failure = TurnFailed(code="QA_UNAVAILABLE", message="暂时无法生成有依据的回答，请重试")
+        else:
+            yield frame(TurnCompleted())
+            return
+        logging.getLogger(__name__).warning(
+            "问答未完成", extra={"turn_id": str(turn_id), "code": failure.code}
         )
+        yield frame(failure)

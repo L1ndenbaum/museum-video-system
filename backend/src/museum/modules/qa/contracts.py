@@ -1,8 +1,18 @@
 from typing import Annotated
 
-from pydantic import StringConstraints
+from pydantic import Field, StringConstraints
 
 from museum.modules.analysis.contracts import SegmentHit
+from museum.shared.agent.protocol import (
+    AgentMessage,
+    ItemDelta,
+    ItemUpdated,
+    ToolCall,
+    TurnCompleted,
+    TurnEvent,
+    TurnFailed,
+    TurnStarted,
+)
 from museum.shared.http.contracts import DTO
 
 QuestionText = Annotated[
@@ -19,6 +29,24 @@ class AnswerParagraph(DTO):
     citations: list[SegmentHit]
 
 
-class QuestionAnswer(DTO):
-    # 空列表表示检索到的资料不足以回答。
-    paragraphs: list[AnswerParagraph]
+class SearchItem(ToolCall):
+    query: str
+    hit_count: int | None = None
+
+
+class AnswerItem(AgentMessage[AnswerParagraph]):
+    pass
+
+
+class QAItemUpdated(ItemUpdated[Annotated[SearchItem | AnswerItem, Field(discriminator="kind")]]):
+    pass
+
+
+type QAEvent = Annotated[
+    TurnStarted | QAItemUpdated | ItemDelta | TurnCompleted | TurnFailed,
+    Field(discriminator="type"),
+]
+
+
+class QAStreamEvent(TurnEvent[QAEvent]):
+    pass

@@ -223,7 +223,7 @@ def test_multipart_recovers_merge_after_lost_storage_response(api):
 
 def test_question_without_session_is_rejected_before_model_setup(api):
     client, _, _ = api
-    response = client.post("/api/v1/qa/ask", json={"question": "片段介绍了什么？"})
+    response = client.post("/api/v1/qa/ask/stream", json={"question": "片段介绍了什么？"})
     assert response.status_code == 401
     assert response.json()["code"] == "SESSION_REQUIRED"
 
@@ -232,7 +232,7 @@ def test_question_without_key_reports_service_unavailable(api):
     client, _, settings = api
     settings.analysis.api_key = SecretStr("")
     response = client.post(
-        "/api/v1/qa/ask", headers={"X-User-ID": str(uuid4())}, json={"question": "片段介绍了什么？"}
+        "/api/v1/qa/ask/stream", headers={"X-User-ID": str(uuid4())}, json={"question": "片段介绍了什么？"}
     )
     assert response.status_code == 503
     assert response.json()["code"] == "ANALYSIS_NOT_CONFIGURED"

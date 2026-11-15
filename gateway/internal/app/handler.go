@@ -45,8 +45,6 @@ func NewHandler(c Config, store sessionStore, redisReady func(context.Context) e
 	}
 	routes := []sdk.Route{
 		{Name: "public_api", Match: sdk.RouteMatch{ExactPaths: c.PublicPaths}, Upstream: "backend", Access: sdk.AccessPublic, MaxBodyBytes: 1 << 20},
-		// 问答同步执行检索与生成，单独放宽响应头等待时间。
-		{Name: "qa", Match: sdk.RouteMatch{ExactPath: "/api/v1/qa/ask", Methods: []string{"POST"}}, Upstream: "backend", Access: sdk.AccessProtected, MaxBodyBytes: 1 << 20, TimeoutProfile: "qa"},
 		{Name: "api", Match: sdk.RouteMatch{PathPrefix: "/api/"}, Upstream: "backend", Access: sdk.AccessProtected, MaxBodyBytes: 1 << 20},
 		// SDK 的 UploadPart 只签编号和 uploadId。入口限制单个分片的传输体积；
 		// 合并前由后端检查实际分片尺寸（含末片），旧单次 PUT 使用原有整文件上限。
@@ -76,7 +74,6 @@ func NewHandler(c Config, store sessionStore, redisReady func(context.Context) e
 			sdk.Upstream{Name: "storage", URL: c.StorageURL, Host: public.Host, RequestHeaders: privateHeaders},
 		),
 		sdk.WithTransport(transport),
-		sdk.WithTimeoutProfiles(sdk.TimeoutProfile{Name: "qa", ResponseHeaderTimeout: 60 * time.Second}),
 		sdk.WithSlogAccessLogger(sdk.SlogAccessLoggerConfig{UseRoutePath: true}),
 		sdk.WithErrorResponder(sdk.ErrorResponderFunc(func(w http.ResponseWriter, _ *http.Request, e sdk.GatewayError) {
 			if errors.Is(e.Cause, errSessionUnavailable) {

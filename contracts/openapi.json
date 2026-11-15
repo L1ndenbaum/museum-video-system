@@ -47,6 +47,43 @@
         "title": "AccountInfo",
         "type": "object"
       },
+      "AnswerItem": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "agent_message",
+            "default": "agent_message",
+            "title": "Kind",
+            "type": "string"
+          },
+          "paragraphs": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerParagraph"
+            },
+            "title": "Paragraphs",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "completed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "paragraphs"
+        ],
+        "title": "AnswerItem",
+        "type": "object"
+      },
       "AnswerParagraph": {
         "additionalProperties": false,
         "properties": {
@@ -200,28 +237,6 @@
           "data"
         ],
         "title": "ApiEnvelope[PartTicket]",
-        "type": "object"
-      },
-      "ApiEnvelope_QuestionAnswer_": {
-        "properties": {
-          "code": {
-            "default": "SUCCESS",
-            "title": "Code",
-            "type": "string"
-          },
-          "data": {
-            "$ref": "#/components/schemas/QuestionAnswer"
-          },
-          "message": {
-            "default": "操作成功",
-            "title": "Message",
-            "type": "string"
-          }
-        },
-        "required": [
-          "data"
-        ],
-        "title": "ApiEnvelope[QuestionAnswer]",
         "type": "object"
       },
       "ApiEnvelope_SearchSegmentsResponse_": {
@@ -436,6 +451,37 @@
           }
         },
         "title": "ErrorEnvelope",
+        "type": "object"
+      },
+      "ItemDelta": {
+        "additionalProperties": false,
+        "properties": {
+          "item_id": {
+            "title": "Item Id",
+            "type": "string"
+          },
+          "paragraph_index": {
+            "minimum": 0.0,
+            "title": "Paragraph Index",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "type": {
+            "const": "item_delta",
+            "default": "item_delta",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "paragraph_index",
+          "text"
+        ],
+        "title": "ItemDelta",
         "type": "object"
       },
       "LibraryVideo": {
@@ -699,21 +745,149 @@
         "title": "PlaySegmentRequest",
         "type": "object"
       },
-      "QuestionAnswer": {
+      "QAEvent": {
+        "discriminator": {
+          "mapping": {
+            "item_delta": "#/components/schemas/ItemDelta",
+            "item_updated": "#/components/schemas/QAItemUpdated",
+            "turn_completed": "#/components/schemas/TurnCompleted",
+            "turn_failed": "#/components/schemas/TurnFailed",
+            "turn_started": "#/components/schemas/TurnStarted"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/TurnStarted"
+          },
+          {
+            "$ref": "#/components/schemas/QAItemUpdated"
+          },
+          {
+            "$ref": "#/components/schemas/ItemDelta"
+          },
+          {
+            "$ref": "#/components/schemas/TurnCompleted"
+          },
+          {
+            "$ref": "#/components/schemas/TurnFailed"
+          }
+        ]
+      },
+      "QAItemUpdated": {
         "additionalProperties": false,
         "properties": {
-          "paragraphs": {
-            "items": {
-              "$ref": "#/components/schemas/AnswerParagraph"
+          "item": {
+            "discriminator": {
+              "mapping": {
+                "agent_message": "#/components/schemas/AnswerItem",
+                "tool_call": "#/components/schemas/SearchItem"
+              },
+              "propertyName": "kind"
             },
-            "title": "Paragraphs",
-            "type": "array"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SearchItem"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerItem"
+              }
+            ],
+            "title": "Item"
+          },
+          "type": {
+            "const": "item_updated",
+            "default": "item_updated",
+            "title": "Type",
+            "type": "string"
           }
         },
         "required": [
-          "paragraphs"
+          "item"
         ],
-        "title": "QuestionAnswer",
+        "title": "QAItemUpdated",
+        "type": "object"
+      },
+      "QAStreamEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "event": {
+            "$ref": "#/components/schemas/QAEvent"
+          },
+          "sequence": {
+            "minimum": 1.0,
+            "title": "Sequence",
+            "type": "integer"
+          },
+          "turn_id": {
+            "format": "uuid",
+            "title": "Turn Id",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "default": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "turn_id",
+          "sequence",
+          "event"
+        ],
+        "title": "QAStreamEvent",
+        "type": "object"
+      },
+      "SearchItem": {
+        "additionalProperties": false,
+        "properties": {
+          "hit_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hit Count"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "tool_call",
+            "default": "tool_call",
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "query": {
+            "title": "Query",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "running",
+              "completed",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status",
+          "query"
+        ],
+        "title": "SearchItem",
         "type": "object"
       },
       "SearchSegmentsRequest": {
@@ -907,6 +1081,88 @@
           "upload_max_bytes"
         ],
         "title": "SystemInfo",
+        "type": "object"
+      },
+      "TurnCompleted": {
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "const": "turn_completed",
+            "default": "turn_completed",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "title": "TurnCompleted",
+        "type": "object"
+      },
+      "TurnFailed": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "const": "turn_failed",
+            "default": "turn_failed",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "TurnFailed",
+        "type": "object"
+      },
+      "TurnStarted": {
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "const": "turn_started",
+            "default": "turn_started",
+            "title": "Type",
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserMessage"
+          }
+        },
+        "required": [
+          "user"
+        ],
+        "title": "TurnStarted",
+        "type": "object"
+      },
+      "UserMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "user_message",
+            "default": "user_message",
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text"
+        ],
+        "title": "UserMessage",
         "type": "object"
       },
       "VideoResponse": {
@@ -1560,9 +1816,9 @@
         ]
       }
     },
-    "/api/v1/qa/ask": {
+    "/api/v1/qa/ask/stream": {
       "post": {
-        "operationId": "askQuestion",
+        "operationId": "streamQuestion",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1576,13 +1832,13 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
+              "text/event-stream": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiEnvelope_QuestionAnswer_"
+                  "$ref": "#/components/schemas/QAStreamEvent"
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "每个 SSE data 字段为一个 QAStreamEvent，轮次终态后关闭"
           },
           "400": {
             "content": {

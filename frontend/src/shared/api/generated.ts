@@ -89,7 +89,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/v1/qa/ask": {
+  "/api/v1/qa/ask/stream": {
     parameters: {
       query?: never;
       header?: never;
@@ -99,7 +99,7 @@ export interface paths {
     get?: never;
     put?: never;
     /** Ask */
-    post: operations["askQuestion"];
+    post: operations["streamQuestion"];
     delete?: never;
     options?: never;
     head?: never;
@@ -306,6 +306,23 @@ export interface components {
       /** Username */
       username: string;
     };
+    /** AnswerItem */
+    AnswerItem: {
+      /** Id */
+      id: string;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: "agent_message";
+      /** Paragraphs */
+      paragraphs: components["schemas"]["AnswerParagraph"][];
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "draft" | "completed";
+    };
     /** AnswerParagraph */
     AnswerParagraph: {
       /** Citations */
@@ -392,20 +409,6 @@ export interface components {
        */
       code: string;
       data: components["schemas"]["PartTicket"];
-      /**
-       * Message
-       * @default 操作成功
-       */
-      message: string;
-    };
-    /** ApiEnvelope[QuestionAnswer] */
-    ApiEnvelope_QuestionAnswer_: {
-      /**
-       * Code
-       * @default SUCCESS
-       */
-      code: string;
-      data: components["schemas"]["QuestionAnswer"];
       /**
        * Message
        * @default 操作成功
@@ -538,6 +541,20 @@ export interface components {
        */
       message: string;
     };
+    /** ItemDelta */
+    ItemDelta: {
+      /** Item Id */
+      item_id: string;
+      /** Paragraph Index */
+      paragraph_index: number;
+      /** Text */
+      text: string;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: "item_delta";
+    };
     /** LibraryVideo */
     LibraryVideo: {
       /** Analysis Error */
@@ -653,10 +670,59 @@ export interface components {
        */
       segment_id: string;
     };
-    /** QuestionAnswer */
-    QuestionAnswer: {
-      /** Paragraphs */
-      paragraphs: components["schemas"]["AnswerParagraph"][];
+    QAEvent:
+      | components["schemas"]["TurnStarted"]
+      | components["schemas"]["QAItemUpdated"]
+      | components["schemas"]["ItemDelta"]
+      | components["schemas"]["TurnCompleted"]
+      | components["schemas"]["TurnFailed"];
+    /** QAItemUpdated */
+    QAItemUpdated: {
+      /** Item */
+      item: components["schemas"]["SearchItem"] | components["schemas"]["AnswerItem"];
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: "item_updated";
+    };
+    /** QAStreamEvent */
+    QAStreamEvent: {
+      event: components["schemas"]["QAEvent"];
+      /** Sequence */
+      sequence: number;
+      /**
+       * Turn Id
+       * Format: uuid
+       */
+      turn_id: string;
+      /**
+       * Version
+       * @default 1
+       * @constant
+       */
+      version: 1;
+    };
+    /** SearchItem */
+    SearchItem: {
+      /** Hit Count */
+      hit_count?: number | null;
+      /** Id */
+      id: string;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: "tool_call";
+      /** Name */
+      name: string;
+      /** Query */
+      query: string;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "running" | "completed" | "failed";
     };
     /** SearchSegmentsRequest */
     SearchSegmentsRequest: {
@@ -751,6 +817,48 @@ export interface components {
        */
       version: string;
     };
+    /** TurnCompleted */
+    TurnCompleted: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: "turn_completed";
+    };
+    /** TurnFailed */
+    TurnFailed: {
+      /** Code */
+      code: string;
+      /** Message */
+      message: string;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: "turn_failed";
+    };
+    /** TurnStarted */
+    TurnStarted: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: "turn_started";
+      user: components["schemas"]["UserMessage"];
+    };
+    /** UserMessage */
+    UserMessage: {
+      /** Id */
+      id: string;
+      /**
+       * Kind
+       * @default user_message
+       * @constant
+       */
+      kind: "user_message";
+      /** Text */
+      text: string;
+    };
     /** VideoResponse */
     VideoResponse: {
       /** Content Type */
@@ -786,6 +894,7 @@ export interface components {
 }
 export type AccountCredentials = components["schemas"]["AccountCredentials"];
 export type AccountInfo = components["schemas"]["AccountInfo"];
+export type AnswerItem = components["schemas"]["AnswerItem"];
 export type AnswerParagraph = components["schemas"]["AnswerParagraph"];
 export type ApiEnvelope_AccountInfo_ = components["schemas"]["ApiEnvelope_AccountInfo_"];
 export type ApiEnvelope_CreateUploadResponse_ =
@@ -795,7 +904,6 @@ export type ApiEnvelope_ListVideosResponse_ =
 export type ApiEnvelope_MultipartSession_ = components["schemas"]["ApiEnvelope_MultipartSession_"];
 export type ApiEnvelope_NoneType_ = components["schemas"]["ApiEnvelope_NoneType_"];
 export type ApiEnvelope_PartTicket_ = components["schemas"]["ApiEnvelope_PartTicket_"];
-export type ApiEnvelope_QuestionAnswer_ = components["schemas"]["ApiEnvelope_QuestionAnswer_"];
 export type ApiEnvelope_SearchSegmentsResponse_ =
   components["schemas"]["ApiEnvelope_SearchSegmentsResponse_"];
 export type ApiEnvelope_SegmentPlayback_ = components["schemas"]["ApiEnvelope_SegmentPlayback_"];
@@ -806,6 +914,7 @@ export type CompleteUploadRequest = components["schemas"]["CompleteUploadRequest
 export type CreateUploadRequest = components["schemas"]["CreateUploadRequest"];
 export type CreateUploadResponse = components["schemas"]["CreateUploadResponse"];
 export type ErrorEnvelope = components["schemas"]["ErrorEnvelope"];
+export type ItemDelta = components["schemas"]["ItemDelta"];
 export type LibraryVideo = components["schemas"]["LibraryVideo"];
 export type ListVideosRequest = components["schemas"]["ListVideosRequest"];
 export type ListVideosResponse = components["schemas"]["ListVideosResponse"];
@@ -813,13 +922,20 @@ export type MultipartPartRequest = components["schemas"]["MultipartPartRequest"]
 export type MultipartSession = components["schemas"]["MultipartSession"];
 export type PartTicket = components["schemas"]["PartTicket"];
 export type PlaySegmentRequest = components["schemas"]["PlaySegmentRequest"];
-export type QuestionAnswer = components["schemas"]["QuestionAnswer"];
+export type QAEvent = components["schemas"]["QAEvent"];
+export type QAItemUpdated = components["schemas"]["QAItemUpdated"];
+export type QAStreamEvent = components["schemas"]["QAStreamEvent"];
+export type SearchItem = components["schemas"]["SearchItem"];
 export type SearchSegmentsRequest = components["schemas"]["SearchSegmentsRequest"];
 export type SearchSegmentsResponse = components["schemas"]["SearchSegmentsResponse"];
 export type SegmentHit = components["schemas"]["SegmentHit"];
 export type SegmentPlayback = components["schemas"]["SegmentPlayback"];
 export type StartMultipartRequest = components["schemas"]["StartMultipartRequest"];
 export type SystemInfo = components["schemas"]["SystemInfo"];
+export type TurnCompleted = components["schemas"]["TurnCompleted"];
+export type TurnFailed = components["schemas"]["TurnFailed"];
+export type TurnStarted = components["schemas"]["TurnStarted"];
+export type UserMessage = components["schemas"]["UserMessage"];
 export type VideoResponse = components["schemas"]["VideoResponse"];
 export type $defs = Record<string, never>;
 export interface operations {
@@ -1340,7 +1456,7 @@ export interface operations {
       };
     };
   };
-  askQuestion: {
+  streamQuestion: {
     parameters: {
       query?: never;
       header?: never;
@@ -1353,13 +1469,13 @@ export interface operations {
       };
     };
     responses: {
-      /** @description Successful Response */
+      /** @description 每个 SSE data 字段为一个 QAStreamEvent，轮次终态后关闭 */
       200: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["ApiEnvelope_QuestionAnswer_"];
+          "text/event-stream": components["schemas"]["QAStreamEvent"];
         };
       };
       /** @description Bad Request */
