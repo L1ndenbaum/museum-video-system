@@ -1,5 +1,4 @@
 from collections.abc import Iterator
-from uuid import uuid4
 
 from pydantic_ai import AgentRunResultEvent
 from pydantic_ai.messages import (
@@ -14,6 +13,7 @@ from pydantic_ai.messages import (
     ThinkingPart,
     ThinkingPartDelta,
 )
+from uuid6 import uuid7
 
 from museum.shared.agent.base import AgentError
 from museum.shared.agent.events import AgentEvent, ItemDelta, ItemUpdated
@@ -25,7 +25,7 @@ class PydanticAIProjector:
 
     def __init__(self) -> None:
         self.running_tools: dict[str, ToolCallItem] = {}
-        self.answer_id = uuid4()
+        self.answer_id = uuid7()
         self.reasoning: dict[int, AgentReasoningItem] = {}
         self.streaming_text = False
 
@@ -38,7 +38,7 @@ class PydanticAIProjector:
         item = self.reasoning.get(index)
         if end or item is None:
             item = AgentReasoningItem(
-                id=item.id if item else uuid4(),
+                id=item.id if item else uuid7(),
                 text=text,
                 status="completed" if end else "draft",
             )
@@ -87,7 +87,7 @@ class PydanticAIProjector:
                 self.streaming_text = False
                 yield self._draft("")
             tool = ToolCallItem(
-                id=uuid4(),
+                id=uuid7(),
                 tool_call_id=event.tool_call_id,
                 name=event.part.tool_name,
                 arguments=event.part.args_as_dict(),

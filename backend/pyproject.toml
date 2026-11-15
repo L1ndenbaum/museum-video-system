@@ -20,6 +20,7 @@ dependencies = [
   "pgvector>=0.4,<1",
   "httpx>=0.28,<1",
   "pydantic-ai-slim[openai]>=2,<3",
+  "uuid6>=2025.0.1,<2026",
 ]
 
 [dependency-groups]

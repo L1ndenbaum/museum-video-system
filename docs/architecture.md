@@ -44,7 +44,7 @@ HEAD 核对存储元数据，视频可解码性仍需后续媒体分析验证。
 
 ## 视频分析与检索
 
-FastAPI 和单并发 worker 使用同一镜像与 Dishka 依赖配置。入库事务同时写入 `analysis_jobs`，唯一键为视频、源对象版本和流水线版本。迁移 0004 给已有的已确认版本补建任务。缺少密钥时保留待处理状态。模型和采样方案的变化需要新流水线版本及相应的数据迁移。
+FastAPI 和单并发 worker 使用同一镜像与 Dishka 依赖配置。入库事务同时写入 `museum_analysis_jobs`，唯一键为视频、源对象版本和流水线版本。迁移 0004 给已有的已确认版本补建任务。缺少密钥时保留待处理状态。模型和采样方案的变化需要新流水线版本及相应的数据迁移。
 
 worker 用短事务和 `SKIP LOCKED` 领取任务，定期续租。写检查点时校验当前租约。进程崩溃后允许重新领取，重试采用指数退避，最多尝试四次。失效租约不能发布结果。原文件按确认的版本下载，FFmpeg 生成带音轨的 H.264/AAC MP4 浏览器预览（无音轨时仅视频），RustFS 保存预览版本。worker 临时磁盘需容纳一个原视频及其预览。
 
@@ -70,7 +70,9 @@ Dishka 在每个进程的应用作用域管理百炼 AlibabaProvider。问答和
 SDK 只按字段清洗，不扫描任意消息和异常字符串。项目 Handler 的过滤器复制 LogRecord，将异常转换为类型、cause 类型链和栈位置；生命周期错误在进入 Starlette 的预格式化消息边界前转换为安全通用异常。初始化和迁移命令在记录失败后以非零状态退出。
 应用的 DEBUG 配置不下放给 Boto、HTTP 客户端或 SQL 诊断日志，避免请求头与参数进入消息正文。
 
-馆藏问答使用共享的 v4 Agent 协议。Session 包含有序的 Turn，Turn 包含有序的 Item。每次 POST 创建独立的会话和轮次，生命周期跟随 HTTP 请求。SSE 的 `turn_event` 携带轮次 UUID 和从 1 递增的事件序号。`turn_started` 给出空轮次快照，第一条 `item_updated` 写入 UserMessageItem。后续按 Item UUID 替换快照并保留首次出现的位置，`item_delta` 给草稿追加文本。AgentMessageItem 和 AgentReasoningItem 分别承载回答与思考。
+馆藏问答使用共享的 v4 Agent 协议。Session 包含有序的 Turn，Turn 包含有序的 Item。首次提问创建私有会话，后续请求用 session_id 指定会话。客户端 UUIDv7 turn_id 用于重发去重；重复的请求通过 turn_snapshot 读取已有轮次。SSE 的 `turn_event` 携带轮次 UUID 和从 1 递增的事件序号。`turn_started` 给出空轮次快照，第一条 `item_updated` 写入 UserMessageItem。后续按 Item UUID 替换快照并保留首次出现的位置，`item_delta` 给草稿追加文本。AgentMessageItem 和 AgentReasoningItem 分别承载回答与思考。
+
+会话列表按账号和最近活动时间分页，轮次和消息按各自父级内的位置读取。写入、停止和删除共用会话行锁。模型生成期间释放数据库连接；工具结果按步保存，正文增量分批落库。历史读取或下一次写入会将超过运行期限的轮次标记为中断。继续追问时，从最近 12 个已完成轮次提取至多 16,000 个字符的问答上下文，并将旧链接展开为片名、时间段与摘要。
 
 工具开始和结束更新同一个 ToolCallItem。它保存模型调用标识、工具名、参数、状态和实际返回给模型的文本。`search_segments` 的 `result_text` 是 JSON 数组，每个候选片段携带本轮来源序号、稳定的 `segment_id` 和当时的时间范围、摘要与转写。成功且零命中的结果为 `"[]"`，没有工具返回时为 null。序列化后的 Turn 保留全部工具结果以及回答实际选用的片段，可按片段 ID 重新获取播放地址。
 

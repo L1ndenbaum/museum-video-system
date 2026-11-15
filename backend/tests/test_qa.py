@@ -9,14 +9,17 @@ from fastapi.testclient import TestClient
 from pydantic_ai.messages import ToolReturnPart
 from pydantic_ai.models.function import DeltaThinkingPart, DeltaToolCall, FunctionModel
 from starlette.applications import Starlette
+from starlette.requests import Request
 from starlette.routing import Route
+from uuid6 import uuid7
 
 from museum.modules.analysis.contracts import SearchSegmentsResponse, SegmentHit
 from museum.modules.qa.contracts import AskQuestionRequest
+from museum.modules.qa.history import StartedQuestion
 from museum.modules.qa.routes import ask
 from museum.modules.qa.service import QuestionService, build_agent
 from museum.shared.agent.events import TurnEvent, TurnFailed
-from museum.shared.agent.items import AgentMessageItem
+from museum.shared.agent.items import AgentMessageItem, UserMessageItem
 from museum.shared.agent.session import Session
 from museum.shared.agent.turn import Turn
 from museum.shared.http.contracts import AppError
@@ -41,8 +44,23 @@ def question_service(search, *answers, on_request=lambda messages: None):
     return QuestionService(build_agent(FunctionModel(stream_function=stream)), search)
 
 
+def question_turn():
+    return Turn(
+        id=uuid7(),
+        session_id=uuid7(),
+        status="running",
+        items=[UserMessageItem(id=uuid7(), text="介绍了什么？")],
+    )
+
+
 def read_events(service):
-    response = asyncio.run(ask(AskQuestionRequest(question="介绍了什么？"), service))
+    turn = question_turn()
+    history = AsyncMock()
+    history.start.return_value = StartedQuestion(turn, [], True)
+    request = Request({"type": "http", "headers": [(b"x-user-id", str(uuid4()).encode())]})
+    response = asyncio.run(
+        ask(AskQuestionRequest(question="介绍了什么？", turn_id=turn.id), request, service, history)
+    )
     with TestClient(Starlette(routes=[Route("/", lambda _request: response)])) as client:
         frames = re.findall(r"^data: (.+)$", client.get("/").text, re.MULTILINE)
     return list(map(TurnEvent.model_validate_json, frames))
@@ -139,7 +157,7 @@ def test_closing_stream_cancels_in_flight_search():
                 cancelled.set()
 
         async with asyncio.timeout(5):
-            async with aclosing(question_service(search).stream("问题")) as frames:
+            async with aclosing(question_service(search).stream(question_turn(), [])) as frames:
                 await anext(frames)
                 await anext(frames)
                 await anext(frames)

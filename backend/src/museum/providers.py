@@ -11,6 +11,7 @@ from museum.modules.analysis.config import AnalysisConfig
 from museum.modules.analysis.contracts import SearchSegmentsRequest, SearchSegmentsResponse
 from museum.modules.analysis.jobs import Jobs
 from museum.modules.analysis.service import SegmentService
+from museum.modules.qa.history import QuestionHistory
 from museum.modules.qa.service import QuestionService, build_agent
 from museum.modules.videos.config import UploadConfig
 from museum.modules.videos.multipart import MultipartService
@@ -86,6 +87,7 @@ class AppProvider(Provider):
         async with build_agent(OpenAIChatModel(settings.qa.model, provider=provider)) as agent:
             yield QuestionService(agent, search)
 
+    history = provide(QuestionHistory, scope=Scope.APP)
     jobs = provide(Jobs, scope=Scope.APP)
     passwords = provide(Passwords, scope=Scope.APP)
     accounts = provide(AccountService, scope=Scope.REQUEST)

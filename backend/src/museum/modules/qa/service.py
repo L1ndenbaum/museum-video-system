@@ -1,8 +1,8 @@
+import json
 import logging
-import re
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from dataclasses import dataclass, field
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from pydantic_ai import Agent, ModelRetry, RunContext
 from pydantic_ai.exceptions import AgentRunError, RunTimedOut
@@ -14,7 +14,9 @@ from museum.modules.analysis.contracts import (
     SearchSegmentsResponse,
     SegmentHit,
 )
+from museum.modules.qa.context import SOURCE_LINK, message_history
 from museum.modules.qa.contracts import QuestionText
+from museum.modules.qa.history import MODEL_TIMEOUT
 from museum.shared.agent.base import AgentError
 from museum.shared.agent.events import (
     AgentEvent,
@@ -60,10 +62,6 @@ class Evidence:
         ]
 
 
-# 页面只解释当前 Turn 的内部来源链接；链接文字可由模型自行表述。
-SOURCE_LINK = re.compile(r"\[[^\[\]\n]*\]\(#source-([^()\s]*)\)")
-
-
 def build_agent(model: Model) -> Agent[Evidence, str]:
     agent = Agent(
         model,
@@ -87,11 +85,10 @@ def build_agent(model: Model) -> Agent[Evidence, str]:
     )
 
     @agent.tool(sequential=True)
-    async def search_segments(
-        ctx: RunContext[Evidence], query: QuestionText
-    ) -> list[dict[str, object]]:
+    async def search_segments(ctx: RunContext[Evidence], query: QuestionText) -> str:
         """检索已发布的馆藏片段，返回带序号的证据。"""
-        return await ctx.deps.lookup(query)
+        # 明确返回 JSON 文本，空集合和单个命中也保持可回放的数组形式。
+        return json.dumps(await ctx.deps.lookup(query), ensure_ascii=False, separators=(",", ":"))
 
     @agent.output_validator
     def validate_sources(ctx: RunContext[Evidence], output: str) -> str:
@@ -108,9 +105,10 @@ class QuestionService:
         self.agent = agent
         self.search = search
 
-    async def stream(self, question: str) -> AsyncGenerator[TurnEvent]:
-        # 首版每次提问创建独立的会话和轮次，ID 可随快照保留。
-        turn = Turn(id=uuid4(), session_id=uuid4(), status="running", items=[])
+    async def stream(self, turn: Turn, previous: list[Turn]) -> AsyncGenerator[TurnEvent]:
+        user = turn.items[0]
+        if not isinstance(user, UserMessageItem):
+            raise ValueError("轮次缺少用户消息")
         sequence = 0
 
         def frame(event: AgentEvent) -> TurnEvent:
@@ -118,12 +116,17 @@ class QuestionService:
             sequence += 1
             return TurnEvent(turn_id=turn.id, sequence=sequence, event=event)
 
-        yield frame(TurnStarted(turn=turn))
-        yield frame(ItemUpdated(item=UserMessageItem(id=uuid4(), text=question)))
+        yield frame(TurnStarted(turn=turn.model_copy(update={"items": []})))
+        yield frame(ItemUpdated(item=user))
         evidence = Evidence(self.search)
         projector = PydanticAIProjector()
         try:
-            async with self.agent.run_stream_events(question, deps=evidence, timeout=55) as events:
+            async with self.agent.run_stream_events(
+                user.text,
+                deps=evidence,
+                message_history=message_history(previous),
+                timeout=MODEL_TIMEOUT,
+            ) as events:
                 async for event in events:
                     for update in projector.project(event):
                         yield frame(update)

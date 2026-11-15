@@ -13,6 +13,11 @@ class TurnStarted(ProtocolModel):
     turn: Turn
 
 
+class TurnSnapshot(ProtocolModel):
+    type: Literal["turn_snapshot"] = "turn_snapshot"
+    turn: Turn
+
+
 class ItemUpdated(ProtocolModel):
     type: Literal["item_updated"] = "item_updated"
     item: AgentItem
@@ -35,7 +40,8 @@ class TurnFailed(ProtocolModel):
 
 
 type AgentEvent = Annotated[
-    TurnStarted | ItemUpdated | ItemDelta | TurnCompleted | TurnFailed, Field(discriminator="type")
+    TurnStarted | TurnSnapshot | ItemUpdated | ItemDelta | TurnCompleted | TurnFailed,
+    Field(discriminator="type"),
 ]
 
 

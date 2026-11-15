@@ -106,6 +106,74 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/qa/sessions/delete": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Delete Session */
+    post: operations["deleteQuestionSession"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/qa/sessions/history": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Session History */
+    post: operations["getQuestionHistory"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/qa/sessions/list": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Sessions */
+    post: operations["listQuestionSessions"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/qa/turns/stop": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Stop */
+    post: operations["stopQuestionTurn"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/segments/playback": {
     parameters: {
       query?: never;
@@ -315,6 +383,7 @@ export interface components {
     };
     AgentEvent:
       | components["schemas"]["TurnStarted"]
+      | components["schemas"]["TurnSnapshot"]
       | components["schemas"]["ItemUpdated"]
       | components["schemas"]["ItemDelta"]
       | components["schemas"]["TurnCompleted"]
@@ -477,6 +546,34 @@ export interface components {
        */
       message: string;
     };
+    /** ApiEnvelope[SessionHistory] */
+    ApiEnvelope_SessionHistory_: {
+      /**
+       * Code
+       * @default SUCCESS
+       */
+      code: string;
+      data: components["schemas"]["SessionHistory"];
+      /**
+       * Message
+       * @default 操作成功
+       */
+      message: string;
+    };
+    /** ApiEnvelope[SessionList] */
+    ApiEnvelope_SessionList_: {
+      /**
+       * Code
+       * @default SUCCESS
+       */
+      code: string;
+      data: components["schemas"]["SessionList"];
+      /**
+       * Message
+       * @default 操作成功
+       */
+      message: string;
+    };
     /** ApiEnvelope[SystemInfo] */
     ApiEnvelope_SystemInfo_: {
       /**
@@ -485,6 +582,20 @@ export interface components {
        */
       code: string;
       data: components["schemas"]["SystemInfo"];
+      /**
+       * Message
+       * @default 操作成功
+       */
+      message: string;
+    };
+    /** ApiEnvelope[Turn] */
+    ApiEnvelope_Turn_: {
+      /**
+       * Code
+       * @default SUCCESS
+       */
+      code: string;
+      data: components["schemas"]["Turn"];
       /**
        * Message
        * @default 操作成功
@@ -509,6 +620,13 @@ export interface components {
     AskQuestionRequest: {
       /** Question */
       question: string;
+      /** Session Id */
+      session_id?: string | null;
+      /**
+       * Turn Id
+       * Format: uuid7
+       */
+      turn_id: string;
     };
     /** CompleteUploadRequest */
     CompleteUploadRequest: {
@@ -639,6 +757,10 @@ export interface components {
       /** Uploaded At */
       uploaded_at: string | null;
     };
+    /** ListSessionsRequest */
+    ListSessionsRequest: {
+      before?: components["schemas"]["SessionCursor"] | null;
+    };
     /** ListVideosRequest */
     ListVideosRequest: {
       /**
@@ -766,6 +888,65 @@ export interface components {
       /** Url */
       url: string;
     };
+    /** SessionCursor */
+    SessionCursor: {
+      /**
+       * Id
+       * Format: uuid7
+       */
+      id: string;
+      /**
+       * Last Activity At
+       * Format: date-time
+       */
+      last_activity_at: string;
+    };
+    /** SessionHistory */
+    SessionHistory: {
+      /** Next Before */
+      next_before: number | null;
+      /** Turns */
+      turns: components["schemas"]["Turn"][];
+    };
+    /** SessionHistoryRequest */
+    SessionHistoryRequest: {
+      /** Before Position */
+      before_position?: number | null;
+      /**
+       * Session Id
+       * Format: uuid7
+       */
+      session_id: string;
+    };
+    /** SessionList */
+    SessionList: {
+      /** Items */
+      items: components["schemas"]["SessionSummary"][];
+      next_cursor: components["schemas"]["SessionCursor"] | null;
+    };
+    /** SessionRequest */
+    SessionRequest: {
+      /**
+       * Session Id
+       * Format: uuid7
+       */
+      session_id: string;
+    };
+    /** SessionSummary */
+    SessionSummary: {
+      /**
+       * Id
+       * Format: uuid7
+       */
+      id: string;
+      /**
+       * Last Activity At
+       * Format: date-time
+       */
+      last_activity_at: string;
+      /** Title */
+      title: string;
+    };
     /** StartMultipartRequest */
     StartMultipartRequest: {
       /**
@@ -787,6 +968,19 @@ export interface components {
       request_id: string;
       /** Size Bytes */
       size_bytes: number;
+    };
+    /** StopTurnRequest */
+    StopTurnRequest: {
+      /**
+       * Session Id
+       * Format: uuid7
+       */
+      session_id: string;
+      /**
+       * Turn Id
+       * Format: uuid7
+       */
+      turn_id: string;
     };
     /** SystemInfo */
     SystemInfo: {
@@ -901,6 +1095,15 @@ export interface components {
        */
       type: "turn_failed";
     };
+    /** TurnSnapshot */
+    TurnSnapshot: {
+      turn: components["schemas"]["Turn"];
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: "turn_snapshot";
+    };
     /** TurnStarted */
     TurnStarted: {
       turn: components["schemas"]["Turn"];
@@ -976,7 +1179,10 @@ export type ApiEnvelope_PartTicket_ = components["schemas"]["ApiEnvelope_PartTic
 export type ApiEnvelope_SearchSegmentsResponse_ =
   components["schemas"]["ApiEnvelope_SearchSegmentsResponse_"];
 export type ApiEnvelope_SegmentPlayback_ = components["schemas"]["ApiEnvelope_SegmentPlayback_"];
+export type ApiEnvelope_SessionHistory_ = components["schemas"]["ApiEnvelope_SessionHistory_"];
+export type ApiEnvelope_SessionList_ = components["schemas"]["ApiEnvelope_SessionList_"];
 export type ApiEnvelope_SystemInfo_ = components["schemas"]["ApiEnvelope_SystemInfo_"];
+export type ApiEnvelope_Turn_ = components["schemas"]["ApiEnvelope_Turn_"];
 export type ApiEnvelope_VideoResponse_ = components["schemas"]["ApiEnvelope_VideoResponse_"];
 export type AskQuestionRequest = components["schemas"]["AskQuestionRequest"];
 export type CompleteUploadRequest = components["schemas"]["CompleteUploadRequest"];
@@ -987,6 +1193,7 @@ export type ItemDelta = components["schemas"]["ItemDelta"];
 export type ItemUpdated = components["schemas"]["ItemUpdated"];
 export type JsonValue = components["schemas"]["JsonValue"];
 export type LibraryVideo = components["schemas"]["LibraryVideo"];
+export type ListSessionsRequest = components["schemas"]["ListSessionsRequest"];
 export type ListVideosRequest = components["schemas"]["ListVideosRequest"];
 export type ListVideosResponse = components["schemas"]["ListVideosResponse"];
 export type MultipartPartRequest = components["schemas"]["MultipartPartRequest"];
@@ -997,13 +1204,21 @@ export type SearchSegmentsRequest = components["schemas"]["SearchSegmentsRequest
 export type SearchSegmentsResponse = components["schemas"]["SearchSegmentsResponse"];
 export type SegmentHit = components["schemas"]["SegmentHit"];
 export type SegmentPlayback = components["schemas"]["SegmentPlayback"];
+export type SessionCursor = components["schemas"]["SessionCursor"];
+export type SessionHistory = components["schemas"]["SessionHistory"];
+export type SessionHistoryRequest = components["schemas"]["SessionHistoryRequest"];
+export type SessionList = components["schemas"]["SessionList"];
+export type SessionRequest = components["schemas"]["SessionRequest"];
+export type SessionSummary = components["schemas"]["SessionSummary"];
 export type StartMultipartRequest = components["schemas"]["StartMultipartRequest"];
+export type StopTurnRequest = components["schemas"]["StopTurnRequest"];
 export type SystemInfo = components["schemas"]["SystemInfo"];
 export type ToolCallItem = components["schemas"]["ToolCallItem"];
 export type Turn = components["schemas"]["Turn"];
 export type TurnCompleted = components["schemas"]["TurnCompleted"];
 export type TurnEvent = components["schemas"]["TurnEvent"];
 export type TurnFailed = components["schemas"]["TurnFailed"];
+export type TurnSnapshot = components["schemas"]["TurnSnapshot"];
 export type TurnStarted = components["schemas"]["TurnStarted"];
 export type UserMessageItem = components["schemas"]["UserMessageItem"];
 export type VideoResponse = components["schemas"]["VideoResponse"];
@@ -1546,6 +1761,426 @@ export interface operations {
         };
         content: {
           "text/event-stream": components["schemas"]["TurnEvent"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Request Entity Too Large */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  deleteQuestionSession: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SessionRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiEnvelope_NoneType_"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Request Entity Too Large */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  getQuestionHistory: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SessionHistoryRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiEnvelope_SessionHistory_"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Request Entity Too Large */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  listQuestionSessions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ListSessionsRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiEnvelope_SessionList_"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Request Entity Too Large */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  stopQuestionTurn: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StopTurnRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiEnvelope_Turn_"];
         };
       };
       /** @description Bad Request */
