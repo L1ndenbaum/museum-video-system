@@ -3,17 +3,21 @@ from typing import Annotated
 from pydantic import Field, StringConstraints
 
 from museum.modules.analysis.contracts import SegmentHit
-from museum.shared.agent.protocol import (
-    AgentMessage,
-    AgentReasoning,
+from museum.shared.agent.events import (
     ItemDelta,
     ItemUpdated,
-    ToolCall,
     TurnCompleted,
     TurnEvent,
     TurnFailed,
     TurnStarted,
 )
+from museum.shared.agent.items import (
+    AgentMessageItem,
+    AgentReasoningItem,
+    ToolCallItem,
+    UserMessageItem,
+)
+from museum.shared.agent.turn import Turn
 from museum.shared.http.contracts import DTO
 
 QuestionText = Annotated[
@@ -30,23 +34,29 @@ class AnswerParagraph(DTO):
     citations: list[SegmentHit]
 
 
-class SearchItem(ToolCall):
-    query: str
-    hit_count: int | None = None
-
-
-class AnswerItem(AgentMessage):
+class AnswerItem(AgentMessageItem):
     paragraphs: list[AnswerParagraph] | None = None
 
 
-class QAItemUpdated(
-    ItemUpdated[Annotated[SearchItem | AnswerItem | AgentReasoning, Field(discriminator="kind")]]
-):
+type QAItem = Annotated[
+    UserMessageItem | ToolCallItem | AnswerItem | AgentReasoningItem, Field(discriminator="kind")
+]
+
+
+class QATurn(Turn[QAItem]):
+    pass
+
+
+class QATurnStarted(TurnStarted[QATurn]):
+    pass
+
+
+class QAItemUpdated(ItemUpdated[QAItem]):
     pass
 
 
 type QAEvent = Annotated[
-    TurnStarted | QAItemUpdated | ItemDelta | TurnCompleted | TurnFailed,
+    QATurnStarted | QAItemUpdated | ItemDelta | TurnCompleted | TurnFailed,
     Field(discriminator="type"),
 ]
 

@@ -1,29 +1,43 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { QAEvent, QAStreamEvent } from "../src/shared/api/generated";
 
+const turnId = "87f83a08-aa65-48b3-8c20-587975161796";
+const answerId = "5ac3d106-0358-4a61-941e-efc49ede5199";
+const reasonId = "650edd9b-2e91-4999-9fc4-6932c87cc682";
 const question = "这段讲解介绍了什么？";
 
 function frame(sequence: number, event: QAEvent) {
   const value: QAStreamEvent = {
-    turn_id: "87f83a08-aa65-48b3-8c20-587975161796",
-    version: 2,
+    turn_id: turnId,
+    version: 3,
     sequence,
     event,
   };
   return `id: ${sequence}\nevent: turn_event\ndata: ${JSON.stringify(value)}\n\n`;
 }
 
-const started = frame(1, {
-  type: "turn_started",
-  user: { id: "question", kind: "user_message", text: question },
-});
-const draft = frame(2, {
+const started =
+  frame(1, {
+    type: "turn_started",
+    turn: {
+      version: 3,
+      id: turnId,
+      session_id: "8231eab2-571b-4268-9341-c42245378861",
+      items: [],
+      status: "running",
+    },
+  }) +
+  frame(2, {
+    type: "item_updated",
+    item: { id: "e9df48f1-14f1-424c-ac6c-b045e128bd62", kind: "user_message", text: question },
+  });
+const draft = frame(3, {
   type: "item_updated",
-  item: { id: "answer", kind: "agent_message", status: "draft", text: "" },
+  item: { id: answerId, kind: "agent_message", status: "draft", text: "" },
 });
-const delta = frame(3, {
+const delta = frame(4, {
   type: "item_delta",
-  item_id: "answer",
+  item_id: answerId,
   text: "未经校验的草稿",
 });
 
@@ -58,13 +72,13 @@ test("序号跳跃时拒绝残缺的回答", async ({ page }) => {
 });
 
 test("重试后的空回答替换原草稿，用户可继续独立提问", async ({ page }) => {
-  const empty = frame(4, {
+  const empty = frame(5, {
     type: "item_updated",
-    item: { kind: "agent_message", id: "answer", status: "completed", text: "", paragraphs: [] },
+    item: { kind: "agent_message", id: answerId, status: "completed", text: "", paragraphs: [] },
   });
   await openQuestion(
     page,
-    started + draft + delta + delta + empty + frame(5, { type: "turn_completed" }),
+    started + draft + delta + delta + empty + frame(6, { type: "turn_completed" }),
   );
   await expect(page.getByText(/现有视频片段不足/)).toBeVisible();
   await expect(page.getByText("未经校验的草稿")).toHaveCount(0);
@@ -76,19 +90,19 @@ test("重试后的空回答替换原草稿，用户可继续独立提问", async
 });
 
 test("思考和正文独立更新，普通回答可以直接完成", async ({ page }) => {
-  const thought = frame(2, {
+  const thought = frame(3, {
     type: "item_updated",
-    item: { id: "reason", kind: "reasoning", text: "核对", status: "draft" },
+    item: { id: reasonId, kind: "reasoning", text: "核对", status: "draft" },
   });
-  const more = frame(3, { type: "item_delta", item_id: "reason", text: "问题" });
-  const settled = frame(4, {
+  const more = frame(4, { type: "item_delta", item_id: reasonId, text: "问题" });
+  const settled = frame(5, {
     type: "item_updated",
-    item: { id: "reason", kind: "reasoning", text: "核对问题", status: "completed" },
+    item: { id: reasonId, kind: "reasoning", text: "核对问题", status: "completed" },
   });
-  const plain = frame(5, {
+  const plain = frame(6, {
     type: "item_updated",
     item: {
-      id: "answer",
+      id: answerId,
       kind: "agent_message",
       text: "可以按画面、展品或讲解查找。",
       status: "completed",
@@ -96,10 +110,69 @@ test("思考和正文独立更新，普通回答可以直接完成", async ({ pa
   });
   await openQuestion(
     page,
-    started + thought + more + settled + plain + frame(6, { type: "turn_completed" }),
+    started + thought + more + settled + plain + frame(7, { type: "turn_completed" }),
   );
   await expect(page.getByText("可以按画面、展品或讲解查找。")).toBeVisible();
   await expect(page.getByRole("list", { name: "引用片段" })).toHaveCount(0);
   await page.getByText("模型思考", { exact: true }).click();
   await expect(page.getByText("核对问题", { exact: true })).toBeVisible();
+});
+
+test("检索步骤读取工具结果，点击引用按片段 ID 请求播放", async ({ page }) => {
+  const hit = {
+    id: "57e25a6e-0939-4939-a13b-6509a8b91ab2",
+    video_id: "5486c4a8-deeb-4789-94be-ee95130cb44b",
+    filename: "铸造.mp4",
+    start_ms: 30000,
+    end_ms: 46000,
+    category: "工艺",
+    tags: [],
+    transcript: "讲解蜡模",
+    summary: "制作蜡模",
+  };
+  const tool = {
+    id: "02c3024c-abb8-49b3-b087-8684d68cf444",
+    kind: "tool_call",
+    name: "search_segments",
+    tool_call_id: "call-search",
+    arguments: { query: "制作蜡模" },
+  } as const;
+  const searching = frame(3, { type: "item_updated", item: { ...tool, status: "running" } });
+  const found = frame(4, {
+    type: "item_updated",
+    item: {
+      ...tool,
+      status: "completed",
+      result_text: JSON.stringify([{ source: 1, segment_id: hit.id }]),
+    },
+  });
+  const answer = frame(5, {
+    type: "item_updated",
+    item: {
+      id: answerId,
+      kind: "agent_message",
+      status: "completed",
+      text: "片中演示了蜡模。",
+      paragraphs: [{ text: "片中演示了蜡模。", citations: [hit] }],
+    },
+  });
+  await page.route("**/api/v1/segments/playback", (route) =>
+    route.fulfill({
+      json: {
+        code: "SUCCESS",
+        message: "",
+        data: { url: "/fixture.mp4", start_ms: 30000, end_ms: 46000 },
+      },
+    }),
+  );
+  await openQuestion(
+    page,
+    started + searching + found + answer + frame(6, { type: "turn_completed" }),
+  );
+  await page.getByRole("button", { name: "找到 1 个候选片段" }).click();
+  await expect(page.getByText("制作蜡模", { exact: true })).toBeVisible();
+  const playback = page.waitForRequest("**/api/v1/segments/playback");
+  await page.getByRole("button", { name: "铸造.mp4 0:30 – 0:46" }).click();
+  expect((await playback).postDataJSON()).toEqual({ segment_id: hit.id });
+  await expect(page.getByRole("dialog")).toBeVisible();
 });

@@ -47,10 +47,30 @@
         "title": "AccountInfo",
         "type": "object"
       },
-      "AgentReasoning": {
+      "AgentError": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "AgentError",
+        "type": "object"
+      },
+      "AgentReasoningItem": {
         "additionalProperties": false,
         "properties": {
           "id": {
+            "format": "uuid",
             "title": "Id",
             "type": "string"
           },
@@ -78,13 +98,14 @@
           "status",
           "text"
         ],
-        "title": "AgentReasoning",
+        "title": "AgentReasoningItem",
         "type": "object"
       },
       "AnswerItem": {
         "additionalProperties": false,
         "properties": {
           "id": {
+            "format": "uuid",
             "title": "Id",
             "type": "string"
           },
@@ -502,6 +523,7 @@
         "additionalProperties": false,
         "properties": {
           "item_id": {
+            "format": "uuid",
             "title": "Item Id",
             "type": "string"
           },
@@ -523,6 +545,7 @@
         "title": "ItemDelta",
         "type": "object"
       },
+      "JsonValue": {},
       "LibraryVideo": {
         "additionalProperties": false,
         "properties": {
@@ -791,13 +814,13 @@
             "item_updated": "#/components/schemas/QAItemUpdated",
             "turn_completed": "#/components/schemas/TurnCompleted",
             "turn_failed": "#/components/schemas/TurnFailed",
-            "turn_started": "#/components/schemas/TurnStarted"
+            "turn_started": "#/components/schemas/QATurnStarted"
           },
           "propertyName": "type"
         },
         "oneOf": [
           {
-            "$ref": "#/components/schemas/TurnStarted"
+            "$ref": "#/components/schemas/QATurnStarted"
           },
           {
             "$ref": "#/components/schemas/QAItemUpdated"
@@ -813,30 +836,36 @@
           }
         ]
       },
+      "QAItem": {
+        "discriminator": {
+          "mapping": {
+            "agent_message": "#/components/schemas/AnswerItem",
+            "reasoning": "#/components/schemas/AgentReasoningItem",
+            "tool_call": "#/components/schemas/ToolCallItem",
+            "user_message": "#/components/schemas/UserMessageItem"
+          },
+          "propertyName": "kind"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/UserMessageItem"
+          },
+          {
+            "$ref": "#/components/schemas/ToolCallItem"
+          },
+          {
+            "$ref": "#/components/schemas/AnswerItem"
+          },
+          {
+            "$ref": "#/components/schemas/AgentReasoningItem"
+          }
+        ]
+      },
       "QAItemUpdated": {
         "additionalProperties": false,
         "properties": {
           "item": {
-            "discriminator": {
-              "mapping": {
-                "agent_message": "#/components/schemas/AnswerItem",
-                "reasoning": "#/components/schemas/AgentReasoning",
-                "tool_call": "#/components/schemas/SearchItem"
-              },
-              "propertyName": "kind"
-            },
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/SearchItem"
-              },
-              {
-                "$ref": "#/components/schemas/AnswerItem"
-              },
-              {
-                "$ref": "#/components/schemas/AgentReasoning"
-              }
-            ],
-            "title": "Item"
+            "$ref": "#/components/schemas/QAItem"
           },
           "type": {
             "const": "item_updated",
@@ -868,8 +897,8 @@
             "type": "string"
           },
           "version": {
-            "const": 2,
-            "default": 2,
+            "const": 3,
+            "default": 3,
             "title": "Version",
             "type": "integer"
           }
@@ -882,55 +911,80 @@
         "title": "QAStreamEvent",
         "type": "object"
       },
-      "SearchItem": {
+      "QATurn": {
         "additionalProperties": false,
         "properties": {
-          "hit_count": {
+          "error": {
             "anyOf": [
               {
-                "type": "integer"
+                "$ref": "#/components/schemas/AgentError"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Hit Count"
+            ]
           },
           "id": {
+            "format": "uuid",
             "title": "Id",
             "type": "string"
           },
-          "kind": {
-            "const": "tool_call",
-            "default": "tool_call",
-            "title": "Kind",
-            "type": "string"
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/QAItem"
+            },
+            "title": "Items",
+            "type": "array"
           },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "query": {
-            "title": "Query",
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
             "type": "string"
           },
           "status": {
             "enum": [
               "running",
               "completed",
-              "failed"
+              "failed",
+              "interrupted",
+              "stopped"
             ],
             "title": "Status",
             "type": "string"
+          },
+          "version": {
+            "const": 3,
+            "default": 3,
+            "title": "Version",
+            "type": "integer"
           }
         },
         "required": [
           "id",
-          "name",
+          "session_id",
           "status",
-          "query"
+          "items"
         ],
-        "title": "SearchItem",
+        "title": "QATurn",
+        "type": "object"
+      },
+      "QATurnStarted": {
+        "additionalProperties": false,
+        "properties": {
+          "turn": {
+            "$ref": "#/components/schemas/QATurn"
+          },
+          "type": {
+            "const": "turn_started",
+            "default": "turn_started",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turn"
+        ],
+        "title": "QATurnStarted",
         "type": "object"
       },
       "SearchSegmentsRequest": {
@@ -1126,6 +1180,77 @@
         "title": "SystemInfo",
         "type": "object"
       },
+      "ToolCallItem": {
+        "additionalProperties": false,
+        "properties": {
+          "arguments": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Arguments",
+            "type": "object"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgentError"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "tool_call",
+            "default": "tool_call",
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "result_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Text"
+          },
+          "status": {
+            "enum": [
+              "running",
+              "completed",
+              "failed",
+              "interrupted"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "tool_call_id": {
+            "title": "Tool Call Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "tool_call_id",
+          "name",
+          "arguments",
+          "status"
+        ],
+        "title": "ToolCallItem",
+        "type": "object"
+      },
       "TurnCompleted": {
         "additionalProperties": false,
         "properties": {
@@ -1164,29 +1289,11 @@
         "title": "TurnFailed",
         "type": "object"
       },
-      "TurnStarted": {
-        "additionalProperties": false,
-        "properties": {
-          "type": {
-            "const": "turn_started",
-            "default": "turn_started",
-            "title": "Type",
-            "type": "string"
-          },
-          "user": {
-            "$ref": "#/components/schemas/UserMessage"
-          }
-        },
-        "required": [
-          "user"
-        ],
-        "title": "TurnStarted",
-        "type": "object"
-      },
-      "UserMessage": {
+      "UserMessageItem": {
         "additionalProperties": false,
         "properties": {
           "id": {
+            "format": "uuid",
             "title": "Id",
             "type": "string"
           },
@@ -1205,7 +1312,7 @@
           "id",
           "text"
         ],
-        "title": "UserMessage",
+        "title": "UserMessageItem",
         "type": "object"
       },
       "VideoResponse": {

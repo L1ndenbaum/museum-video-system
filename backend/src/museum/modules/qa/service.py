@@ -21,10 +21,14 @@ from museum.modules.qa.contracts import (
     QAEvent,
     QAItemUpdated,
     QAStreamEvent,
+    QATurn,
+    QATurnStarted,
     QuestionText,
 )
 from museum.modules.qa.projector import QuestionProjector
-from museum.shared.agent.protocol import TurnCompleted, TurnFailed, TurnStarted, UserMessage
+from museum.shared.agent.base import AgentError
+from museum.shared.agent.events import TurnCompleted, TurnFailed
+from museum.shared.agent.items import UserMessageItem
 from museum.shared.http.contracts import AppError
 
 type SegmentSearch = Callable[[SearchSegmentsRequest], Awaitable[SearchSegmentsResponse]]
@@ -49,7 +53,11 @@ class Evidence:
                 numbers.append(self.numbers[hit.id])
             self.queries[query] = numbers
         return [
-            {"source": n, **self.hits[n - 1].model_dump(exclude={"id", "video_id"})}
+            {
+                "source": n,
+                "segment_id": str(self.hits[n - 1].id),
+                **self.hits[n - 1].model_dump(exclude={"id", "video_id"}),
+            }
             for n in self.queries[query]
         ]
 
@@ -117,15 +125,17 @@ class QuestionService:
         self.search = search
 
     async def stream(self, question: str) -> AsyncGenerator[QAStreamEvent]:
-        turn_id = uuid4()
+        # 首版每次提问创建独立的会话和轮次，ID 可随快照保留。
+        turn = QATurn(id=uuid4(), session_id=uuid4(), status="running", items=[])
         sequence = 0
 
         def frame(event: QAEvent) -> QAStreamEvent:
             nonlocal sequence
             sequence += 1
-            return QAStreamEvent(turn_id=turn_id, sequence=sequence, event=event)
+            return QAStreamEvent(turn_id=turn.id, sequence=sequence, event=event)
 
-        yield frame(TurnStarted(user=UserMessage(id="question", text=question)))
+        yield frame(QATurnStarted(turn=turn))
+        yield frame(QAItemUpdated(item=UserMessageItem(id=uuid4(), text=question)))
         evidence = Evidence(self.search)
         projector = QuestionProjector()
         try:
@@ -135,7 +145,9 @@ class QuestionService:
                         # 引用只从本轮命中集还原，在输出校验成功之前不签发可播放引用。
                         output = event.result.output
                         if isinstance(output, str):
-                            answer = AnswerItem(id="answer", text=output, status="completed")
+                            answer = AnswerItem(
+                                id=projector.answer_id, text=output, status="completed"
+                            )
                         else:
                             paragraphs = [
                                 AnswerParagraph(
@@ -147,7 +159,7 @@ class QuestionService:
                                 for p in output.paragraphs
                             ]
                             answer = AnswerItem(
-                                id="answer",
+                                id=projector.answer_id,
                                 text="\n\n".join(p.text for p in paragraphs),
                                 paragraphs=paragraphs,
                                 status="completed",
@@ -164,16 +176,18 @@ class QuestionService:
             # 仅记录类型以区分上游与运行预算错误，避免第三方异常正文泄露上下文。
             logging.getLogger(__name__).info(
                 "问答模型调用失败",
-                extra={"turn_id": str(turn_id), "error_type": type(exc).__name__},
+                extra={"turn_id": str(turn.id), "error_type": type(exc).__name__},
             )
             failure = TurnFailed(code="QA_UNAVAILABLE", message="暂时无法生成回答，请重试")
         except Exception:
-            logging.getLogger(__name__).exception("问答执行失败", extra={"turn_id": str(turn_id)})
+            logging.getLogger(__name__).exception("问答执行失败", extra={"turn_id": str(turn.id)})
             failure = TurnFailed(code="QA_UNAVAILABLE", message="暂时无法生成回答，请重试")
         else:
             yield frame(TurnCompleted())
             return
         logging.getLogger(__name__).warning(
-            "问答未完成", extra={"turn_id": str(turn_id), "code": failure.code}
+            "问答未完成", extra={"turn_id": str(turn.id), "code": failure.code}
         )
+        for update in projector.fail_tools(AgentError(code=failure.code, message=failure.message)):
+            yield frame(update)
         yield frame(failure)

@@ -1,47 +1,54 @@
 import type { SseMessage } from "@stellarmesh/sdk";
 import type {
-  AgentReasoning,
+  AgentError,
+  AgentReasoningItem,
   ItemDelta,
+  ToolCallItem,
   TurnCompleted,
   TurnFailed,
-  TurnStarted,
+  UserMessageItem,
 } from "@/shared/api/generated";
 
-type TextItem = { id: string; kind: "agent_message"; status: "draft" | "completed"; text: string };
-type StreamItem = TextItem | AgentReasoning | { id: string; kind: "tool_call" };
-type Frame<Item> = {
+type StreamItem =
+  | UserMessageItem
+  | { id: string; kind: "agent_message"; status: "draft" | "completed"; text: string }
+  | AgentReasoningItem
+  | ToolCallItem;
+
+type Snapshot = {
+  version: 3;
+  id: string;
+  session_id: string;
+  items: StreamItem[];
+  status: string;
+  error?: AgentError | null;
+};
+
+type Frame<Turn extends Snapshot> = {
   version: number;
   turn_id: string;
   sequence: number;
   event:
-    | TurnStarted
-    | TurnCompleted
-    | TurnFailed
+    | { type: "turn_started"; turn: Turn }
+    | { type: "item_updated"; item: Turn["items"][number] }
     | ItemDelta
-    | { type: "item_updated"; item: Item };
+    | TurnCompleted
+    | TurnFailed;
 };
 
-export type Turn<Item> = {
-  question: string;
-  items: Item[];
-  status: "running" | "completed" | "failed" | "stopped" | "interrupted";
-  error?: string;
-};
-
-export async function* readTurn<Item extends StreamItem>(
+export async function* readTurn<Turn extends Snapshot>(
   stream: AsyncIterable<SseMessage>,
-  decode: (data: string) => Frame<Item>,
-): AsyncGenerator<Turn<Item>> {
-  let turn: Turn<Item> = { question: "", items: [], status: "running" };
+  decode: (data: string) => Frame<Turn>,
+): AsyncGenerator<Turn> {
+  let turn: Turn | undefined;
   let sequence = 0;
-  let turnId: string | undefined;
   for await (const frame of stream) {
     if (frame.event !== "turn_event") continue;
     const { version, turn_id, sequence: next, event } = decode(frame.data);
     if (
-      version !== 2 ||
+      version !== 3 ||
       !turn_id ||
-      (turnId && turnId !== turn_id) ||
+      (turn && turn.id !== turn_id) ||
       !Number.isSafeInteger(next) ||
       next < 1
     ) {
@@ -52,14 +59,35 @@ export async function* readTurn<Item extends StreamItem>(
       throw new Error("问答事件不完整，请重新提问。");
     }
     sequence = next;
-    turnId = turn_id;
+    if (event.type === "turn_started") {
+      turn = event.turn;
+      if (
+        turn.version !== version ||
+        turn.id !== turn_id ||
+        !turn.session_id ||
+        turn.status !== "running" ||
+        turn.items.length !== 0
+      ) {
+        throw new Error("问答轮次无效，请重新提问。");
+      }
+      continue;
+    }
+    if (
+      !turn ||
+      (!turn.items.length && !(event.type === "item_updated" && event.item.kind === "user_message"))
+    ) {
+      throw new Error("缺少本轮问题，请重新提问。");
+    }
     switch (event.type) {
-      case "turn_started":
-        turn = { ...turn, question: event.user.text };
-        break;
       case "item_updated": {
         const { item } = event;
         const index = turn.items.findIndex((value) => value.id === item.id);
+        if (
+          (index >= 0 && turn.items[index].kind !== item.kind) ||
+          (index < 0 && item.kind === "user_message" && turn.items.length > 0)
+        ) {
+          throw new Error("问答消息无效，请重新提问。");
+        }
         turn = {
           ...turn,
           items:
@@ -72,7 +100,11 @@ export async function* readTurn<Item extends StreamItem>(
       case "item_delta": {
         const index = turn.items.findIndex((value) => value.id === event.item_id);
         const item = turn.items[index];
-        if (!item || item.kind === "tool_call" || item.status !== "draft") {
+        if (
+          !item ||
+          (item.kind !== "reasoning" && item.kind !== "agent_message") ||
+          item.status !== "draft"
+        ) {
           throw new Error("消息增量无法应用，请重新提问。");
         }
         turn = {
@@ -87,7 +119,7 @@ export async function* readTurn<Item extends StreamItem>(
         yield { ...turn, status: "completed" };
         return;
       case "turn_failed":
-        yield { ...turn, status: "failed", error: event.message };
+        yield { ...turn, status: "failed", error: { code: event.code, message: event.message } };
         return;
       default:
         throw new Error("收到不支持的问答事件，请刷新页面。");

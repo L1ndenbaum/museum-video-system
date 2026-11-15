@@ -3,10 +3,29 @@ import * as qaApi from "@/entities/qa";
 import { errorMessage } from "@/shared/lib/file";
 import { sessionChangeKey } from "@/shared/lib/session";
 
-type Entry = qaApi.QuestionTurn & { key: string };
+export type QuestionEntry = Pick<qaApi.QuestionTurn, "status" | "items" | "error"> & {
+  key: string;
+};
+
+function endLocalTurn(
+  turn: QuestionEntry,
+  status: "interrupted" | "stopped",
+  error?: QuestionEntry["error"],
+): QuestionEntry {
+  return {
+    ...turn,
+    status,
+    error,
+    items: turn.items.map((item) =>
+      item.kind === "tool_call" && item.status === "running"
+        ? { ...item, status: "interrupted" }
+        : item,
+    ),
+  };
+}
 
 export function useQuestions() {
-  const [entries, setEntries] = useState<Entry[]>([]);
+  const [entries, setEntries] = useState<QuestionEntry[]>([]);
   const nextKey = useRef(0);
   const active = useRef<AbortController | null>(null);
 
@@ -31,14 +50,13 @@ export function useQuestions() {
     const controller = new AbortController();
     active.current = controller;
     const key = String(++nextKey.current);
-    const entry: Entry = { key, question, items: [], status: "running" };
+    // 首个服务端用户 Item 到达前也能显示问题，响应失败时仍可重新提问。
+    const entry: QuestionEntry = {
+      key,
+      items: [{ id: key, kind: "user_message", text: question }],
+      status: "running",
+    };
     setEntries((previous) => [...previous, entry]);
-
-    function update(patch: Partial<qaApi.QuestionTurn>) {
-      setEntries((previous) =>
-        previous.map((turn) => (turn.key === key ? { ...turn, ...patch } : turn)),
-      );
-    }
 
     try {
       for await (const turn of qaApi.requestAnswer(
@@ -46,11 +64,22 @@ export function useQuestions() {
         { signal: controller.signal },
       )) {
         if (active.current !== controller || controller.signal.aborted) return;
-        update(turn);
+        setEntries((previous) =>
+          previous.map((entry) => (entry.key === key ? { ...turn, key } : entry)),
+        );
       }
     } catch (error) {
       if (active.current === controller && !controller.signal.aborted)
-        update({ status: "interrupted", error: errorMessage(error) });
+        setEntries((previous) =>
+          previous.map((entry) =>
+            entry.key === key
+              ? endLocalTurn(entry, "interrupted", {
+                  code: "QA_STREAM_INTERRUPTED",
+                  message: errorMessage(error),
+                })
+              : entry,
+          ),
+        );
     } finally {
       if (active.current === controller) active.current = null;
     }
@@ -60,7 +89,7 @@ export function useQuestions() {
     active.current?.abort();
     active.current = null;
     setEntries((previous) =>
-      previous.map((turn) => (turn.status === "running" ? { ...turn, status: "stopped" } : turn)),
+      previous.map((turn) => (turn.status === "running" ? endLocalTurn(turn, "stopped") : turn)),
     );
   }
 

@@ -18,8 +18,10 @@ from pydantic_ai.messages import (
 )
 from pydantic_core import from_json
 
-from museum.modules.qa.contracts import AnswerItem, QAEvent, QAItemUpdated, SearchItem
-from museum.shared.agent.protocol import AgentReasoning, ItemDelta
+from museum.modules.qa.contracts import AnswerItem, QAEvent, QAItemUpdated
+from museum.shared.agent.base import AgentError
+from museum.shared.agent.events import ItemDelta
+from museum.shared.agent.items import AgentReasoningItem, ToolCallItem
 
 
 def partial_text(part: ToolCallPart) -> str:
@@ -40,18 +42,19 @@ def partial_text(part: ToolCallPart) -> str:
 
 
 class QuestionProjector:
-    """只投影面向用户的文本；工具参数、签名和重试诊断留在服务端。"""
+    """投影问答正文、思考文本与实际执行的工具，输出校验重试只影响回答草稿。"""
 
     def __init__(self) -> None:
-        self.searches: dict[str, SearchItem] = {}
-        self.reasoning: dict[int, AgentReasoning] = {}
+        self.running_tools: dict[str, ToolCallItem] = {}
+        self.answer_id = uuid4()
+        self.reasoning: dict[int, AgentReasoningItem] = {}
         self.calls: dict[int, ToolCallPart] = {}
         self.answer: str | None = None
         self.streaming_text = False
 
     def _draft(self, text: str) -> QAItemUpdated:
         self.answer = text
-        return QAItemUpdated(item=AnswerItem(id="answer", status="draft", text=text))
+        return QAItemUpdated(item=AnswerItem(id=self.answer_id, status="draft", text=text))
 
     def _structured(self, part: ToolCallPart, *, start: bool) -> Iterator[QAEvent]:
         if part.tool_name != "answer_question":
@@ -65,15 +68,15 @@ class QuestionProjector:
             yield self._draft(text)
         elif text != previous:
             self.answer = text
-            yield ItemDelta(item_id="answer", text=text[len(previous) :])
+            yield ItemDelta(item_id=self.answer_id, text=text[len(previous) :])
 
     def _thought(self, index: int, text: str, *, end: bool = False) -> Iterator[QAEvent]:
         if not text:
             return
         item = self.reasoning.get(index)
         if end or item is None:
-            item = AgentReasoning(
-                id=item.id if item else str(uuid4()),
+            item = AgentReasoningItem(
+                id=item.id if item else uuid4(),
                 text=text,
                 status="completed" if end else "draft",
             )
@@ -97,7 +100,7 @@ class QuestionProjector:
                     separator = "" if event.previous_part_kind == "text" else "\n\n"
                     delta_text = separator + part.content
                     self.answer = (self.answer or "") + delta_text
-                    yield ItemDelta(item_id="answer", text=delta_text)
+                    yield ItemDelta(item_id=self.answer_id, text=delta_text)
                 else:
                     self.streaming_text = True
                     yield self._draft(part.content)
@@ -110,7 +113,7 @@ class QuestionProjector:
                 yield from self._thought(event.index, delta.content_delta or "")
             elif isinstance(delta, TextPartDelta) and delta.content_delta:
                 self.answer = (self.answer or "") + delta.content_delta
-                yield ItemDelta(item_id="answer", text=delta.content_delta)
+                yield ItemDelta(item_id=self.answer_id, text=delta.content_delta)
             elif isinstance(delta, ToolCallPartDelta) and (old := self.calls.get(event.index)):
                 updated = delta.apply(old)
                 if isinstance(updated, ToolCallPart):
@@ -120,33 +123,39 @@ class QuestionProjector:
             if isinstance(event.part, ThinkingPart):
                 yield from self._thought(event.index, event.part.content, end=True)
                 self.reasoning.pop(event.index, None)
-        elif (
-            isinstance(event, FunctionToolCallEvent)
-            and event.part.tool_name == "search_segments"
-            and event.args_valid
-        ):
+        elif isinstance(event, FunctionToolCallEvent) and event.args_valid:
             if self.answer:
                 yield self._draft("")
-            search = SearchItem(
-                id=str(uuid4()),
-                name="search_segments",
+            tool = ToolCallItem(
+                id=uuid4(),
+                tool_call_id=event.tool_call_id,
+                name=event.part.tool_name,
+                arguments=event.part.args_as_dict(),
                 status="running",
-                query=event.part.args_as_dict()["query"],
             )
-            self.searches[event.tool_call_id] = search
-            yield QAItemUpdated(item=search)
+            self.running_tools[event.tool_call_id] = tool
+            yield QAItemUpdated(item=tool)
         elif isinstance(event, FunctionToolResultEvent):
-            finished = self.searches.pop(event.tool_call_id, None)
-            if finished:
-                result = event.part.content
-                ok = event.part.outcome == "success" and isinstance(result, list)
+            finished = self.running_tools.pop(event.tool_call_id, None)
+            if finished is not None:
+                ok = event.part.outcome == "success"
                 yield QAItemUpdated(
                     item=finished.model_copy(
                         update={
                             "status": "completed" if ok else "failed",
-                            "hit_count": len(result) if isinstance(result, list) and ok else None,
+                            # 与模型的文本工具返回使用同一序列化，避免 JSON 字符串被再次编码。
+                            "result_text": event.part.model_response_str(),
+                            "error": None
+                            if ok
+                            else AgentError(code="TOOL_FAILED", message="工具执行失败"),
                         }
                     )
                 )
         elif isinstance(event, OutputToolResultEvent) and event.part.retry:
             yield self._draft("")
+
+    def fail_tools(self, error: AgentError) -> Iterator[QAItemUpdated]:
+        # 执行异常可直接结束 Agent，此时框架不会再发送工具返回事件。
+        for tool in self.running_tools.values():
+            yield QAItemUpdated(item=tool.model_copy(update={"status": "failed", "error": error}))
+        self.running_tools.clear()

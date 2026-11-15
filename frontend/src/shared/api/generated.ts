@@ -306,9 +306,19 @@ export interface components {
       /** Username */
       username: string;
     };
-    /** AgentReasoning */
-    AgentReasoning: {
-      /** Id */
+    /** AgentError */
+    AgentError: {
+      /** Code */
+      code: string;
+      /** Message */
+      message: string;
+    };
+    /** AgentReasoningItem */
+    AgentReasoningItem: {
+      /**
+       * Id
+       * Format: uuid
+       */
       id: string;
       /**
        * @description discriminator enum property added by openapi-typescript
@@ -325,7 +335,10 @@ export interface components {
     };
     /** AnswerItem */
     AnswerItem: {
-      /** Id */
+      /**
+       * Id
+       * Format: uuid
+       */
       id: string;
       /**
        * @description discriminator enum property added by openapi-typescript
@@ -562,7 +575,10 @@ export interface components {
     };
     /** ItemDelta */
     ItemDelta: {
-      /** Item Id */
+      /**
+       * Item Id
+       * Format: uuid
+       */
       item_id: string;
       /** Text */
       text: string;
@@ -572,6 +588,7 @@ export interface components {
        */
       type: "item_delta";
     };
+    JsonValue: unknown;
     /** LibraryVideo */
     LibraryVideo: {
       /** Analysis Error */
@@ -688,18 +705,19 @@ export interface components {
       segment_id: string;
     };
     QAEvent:
-      | components["schemas"]["TurnStarted"]
+      | components["schemas"]["QATurnStarted"]
       | components["schemas"]["QAItemUpdated"]
       | components["schemas"]["ItemDelta"]
       | components["schemas"]["TurnCompleted"]
       | components["schemas"]["TurnFailed"];
+    QAItem:
+      | components["schemas"]["UserMessageItem"]
+      | components["schemas"]["ToolCallItem"]
+      | components["schemas"]["AnswerItem"]
+      | components["schemas"]["AgentReasoningItem"];
     /** QAItemUpdated */
     QAItemUpdated: {
-      /** Item */
-      item:
-        | components["schemas"]["SearchItem"]
-        | components["schemas"]["AnswerItem"]
-        | components["schemas"]["AgentReasoning"];
+      item: components["schemas"]["QAItem"];
       /**
        * @description discriminator enum property added by openapi-typescript
        * @enum {string}
@@ -718,31 +736,46 @@ export interface components {
       turn_id: string;
       /**
        * Version
-       * @default 2
+       * @default 3
        * @constant
        */
-      version: 2;
+      version: 3;
     };
-    /** SearchItem */
-    SearchItem: {
-      /** Hit Count */
-      hit_count?: number | null;
-      /** Id */
-      id: string;
+    /** QATurn */
+    QATurn: {
+      error?: components["schemas"]["AgentError"] | null;
       /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
+       * Id
+       * Format: uuid
        */
-      kind: "tool_call";
-      /** Name */
-      name: string;
-      /** Query */
-      query: string;
+      id: string;
+      /** Items */
+      items: components["schemas"]["QAItem"][];
+      /**
+       * Session Id
+       * Format: uuid
+       */
+      session_id: string;
       /**
        * Status
        * @enum {string}
        */
-      status: "running" | "completed" | "failed";
+      status: "running" | "completed" | "failed" | "interrupted" | "stopped";
+      /**
+       * Version
+       * @default 3
+       * @constant
+       */
+      version: 3;
+    };
+    /** QATurnStarted */
+    QATurnStarted: {
+      turn: components["schemas"]["QATurn"];
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: "turn_started";
     };
     /** SearchSegmentsRequest */
     SearchSegmentsRequest: {
@@ -837,6 +870,35 @@ export interface components {
        */
       version: string;
     };
+    /** ToolCallItem */
+    ToolCallItem: {
+      /** Arguments */
+      arguments: {
+        [key: string]: components["schemas"]["JsonValue"];
+      };
+      error?: components["schemas"]["AgentError"] | null;
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: "tool_call";
+      /** Name */
+      name: string;
+      /** Result Text */
+      result_text?: string | null;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "running" | "completed" | "failed" | "interrupted";
+      /** Tool Call Id */
+      tool_call_id: string;
+    };
     /** TurnCompleted */
     TurnCompleted: {
       /**
@@ -857,23 +919,16 @@ export interface components {
        */
       type: "turn_failed";
     };
-    /** TurnStarted */
-    TurnStarted: {
+    /** UserMessageItem */
+    UserMessageItem: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
       /**
        * @description discriminator enum property added by openapi-typescript
        * @enum {string}
-       */
-      type: "turn_started";
-      user: components["schemas"]["UserMessage"];
-    };
-    /** UserMessage */
-    UserMessage: {
-      /** Id */
-      id: string;
-      /**
-       * Kind
-       * @default user_message
-       * @constant
        */
       kind: "user_message";
       /** Text */
@@ -914,7 +969,8 @@ export interface components {
 }
 export type AccountCredentials = components["schemas"]["AccountCredentials"];
 export type AccountInfo = components["schemas"]["AccountInfo"];
-export type AgentReasoning = components["schemas"]["AgentReasoning"];
+export type AgentError = components["schemas"]["AgentError"];
+export type AgentReasoningItem = components["schemas"]["AgentReasoningItem"];
 export type AnswerItem = components["schemas"]["AnswerItem"];
 export type AnswerParagraph = components["schemas"]["AnswerParagraph"];
 export type ApiEnvelope_AccountInfo_ = components["schemas"]["ApiEnvelope_AccountInfo_"];
@@ -936,6 +992,7 @@ export type CreateUploadRequest = components["schemas"]["CreateUploadRequest"];
 export type CreateUploadResponse = components["schemas"]["CreateUploadResponse"];
 export type ErrorEnvelope = components["schemas"]["ErrorEnvelope"];
 export type ItemDelta = components["schemas"]["ItemDelta"];
+export type JsonValue = components["schemas"]["JsonValue"];
 export type LibraryVideo = components["schemas"]["LibraryVideo"];
 export type ListVideosRequest = components["schemas"]["ListVideosRequest"];
 export type ListVideosResponse = components["schemas"]["ListVideosResponse"];
@@ -944,19 +1001,21 @@ export type MultipartSession = components["schemas"]["MultipartSession"];
 export type PartTicket = components["schemas"]["PartTicket"];
 export type PlaySegmentRequest = components["schemas"]["PlaySegmentRequest"];
 export type QAEvent = components["schemas"]["QAEvent"];
+export type QAItem = components["schemas"]["QAItem"];
 export type QAItemUpdated = components["schemas"]["QAItemUpdated"];
 export type QAStreamEvent = components["schemas"]["QAStreamEvent"];
-export type SearchItem = components["schemas"]["SearchItem"];
+export type QATurn = components["schemas"]["QATurn"];
+export type QATurnStarted = components["schemas"]["QATurnStarted"];
 export type SearchSegmentsRequest = components["schemas"]["SearchSegmentsRequest"];
 export type SearchSegmentsResponse = components["schemas"]["SearchSegmentsResponse"];
 export type SegmentHit = components["schemas"]["SegmentHit"];
 export type SegmentPlayback = components["schemas"]["SegmentPlayback"];
 export type StartMultipartRequest = components["schemas"]["StartMultipartRequest"];
 export type SystemInfo = components["schemas"]["SystemInfo"];
+export type ToolCallItem = components["schemas"]["ToolCallItem"];
 export type TurnCompleted = components["schemas"]["TurnCompleted"];
 export type TurnFailed = components["schemas"]["TurnFailed"];
-export type TurnStarted = components["schemas"]["TurnStarted"];
-export type UserMessage = components["schemas"]["UserMessage"];
+export type UserMessageItem = components["schemas"]["UserMessageItem"];
 export type VideoResponse = components["schemas"]["VideoResponse"];
 export type $defs = Record<string, never>;
 export interface operations {

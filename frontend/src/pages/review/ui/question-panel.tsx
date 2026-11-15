@@ -10,24 +10,34 @@ import {
   Search,
   Square,
 } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
-import type { QuestionTurn } from "@/entities/qa";
-import type { SearchItem, SegmentHit } from "@/shared/api/generated";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { SegmentHit, ToolCallItem } from "@/shared/api/generated";
 import { timestamp } from "@/shared/lib/time";
 import { Button } from "@/shared/ui/button";
-import { useQuestions } from "../model/use-questions";
+import { useQuestions, type QuestionEntry } from "../model/use-questions";
+
+function searchCount(result: string | null | undefined): number | null {
+  if (result == null) return null;
+  try {
+    const hits: unknown = JSON.parse(result);
+    return Array.isArray(hits) ? hits.length : null;
+  } catch {
+    return null;
+  }
+}
 
 function SearchStep({
   item,
   expanded,
   running,
 }: {
-  item: SearchItem;
+  item: ToolCallItem;
   expanded: boolean;
   running: boolean;
 }) {
   const [manual, setManual] = useState<boolean | null>(null);
   const open = manual ?? expanded;
+  const count = useMemo(() => searchCount(item.result_text), [item.result_text]);
   const pending = running && item.status === "running";
   const Icon = pending ? LoaderCircle : item.status === "completed" ? Check : CircleAlert;
   return (
@@ -45,14 +55,16 @@ function SearchStep({
         {pending
           ? "正在检索馆藏片段"
           : item.status === "completed"
-            ? `找到 ${item.hit_count} 个候选片段`
+            ? count === null
+              ? "检索已完成"
+              : `找到 ${count} 个候选片段`
             : "检索未完成"}
         <ChevronDown aria-hidden="true" className={open ? "size-3.5 rotate-180" : "size-3.5"} />
       </button>
       {open && (
         <p className="mt-2 flex items-baseline gap-2 break-all">
           <Search aria-hidden="true" className="size-3 shrink-0 self-center" />
-          {item.query}
+          {typeof item.arguments.query === "string" && item.arguments.query}
         </p>
       )}
     </div>
@@ -65,22 +77,26 @@ function AnswerTurn({
   retry,
   busy,
 }: {
-  turn: QuestionTurn;
+  turn: QuestionEntry;
   onPlay: (hit: SegmentHit) => void;
-  retry: () => void;
+  retry: (question: string) => void;
   busy: boolean;
 }) {
+  const question = turn.items.find((item) => item.kind === "user_message")?.text ?? "";
   const running = turn.status === "running";
   const hasAnswer = turn.items.some((item) => item.kind === "agent_message");
   return (
     <article className="space-y-3 border-b border-border py-6 first:pt-2 last:border-0">
       <h3 className="whitespace-pre-wrap break-words font-heading text-lg leading-relaxed">
-        {turn.question}
+        {question}
       </h3>
       {/* 最终回答跟在本轮过程之后，即使模型在选择工具前已经输出过草稿。 */}
       {[...turn.items]
         .sort((a, b) => Number(a.kind === "agent_message") - Number(b.kind === "agent_message"))
         .map((item) => {
+          if (item.kind === "user_message") return null;
+          if (item.kind === "tool_call" && item.name !== "search_segments")
+            return <p key={item.id}>{item.name}</p>;
           if (item.kind === "tool_call")
             return (
               <SearchStep
@@ -145,14 +161,14 @@ function AnswerTurn({
             </div>
           );
         })}
-      {running && !turn.items.length && (
+      {running && turn.items.length === 1 && (
         <output className="text-xs text-muted-foreground">正在准备回答…</output>
       )}
       {turn.status === "stopped" && <p className="text-sm text-muted-foreground">已停止回答</p>}
       {turn.error && (
         <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
-          <span>{turn.error}</span>
-          <Button size="sm" variant="ghost" disabled={busy} onClick={retry}>
+          <span>{turn.error.message}</span>
+          <Button size="sm" variant="ghost" disabled={busy} onClick={() => retry(question)}>
             <RotateCcw aria-hidden="true" />
             重新提问
           </Button>
@@ -199,13 +215,7 @@ export function QuestionPanel({ onPlay }: { onPlay: (hit: SegmentHit) => void })
           </div>
         )}
         {entries.map((turn) => (
-          <AnswerTurn
-            key={turn.key}
-            turn={turn}
-            onPlay={onPlay}
-            busy={running}
-            retry={() => submit(turn.question)}
-          />
+          <AnswerTurn key={turn.key} turn={turn} onPlay={onPlay} busy={running} retry={submit} />
         ))}
       </section>
       <form
