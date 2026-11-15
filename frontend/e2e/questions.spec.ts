@@ -99,11 +99,18 @@ test("重试后的空回答替换原草稿，后续请求沿用同一会话", as
   );
   await expect(page.getByText(/现有视频片段不足/)).toBeVisible();
   await expect(page.getByText("未经校验的草稿")).toHaveCount(0);
-  await page.getByLabel("馆藏问题").fill("接着问一个问题");
+  const composer = page.getByLabel("馆藏问题");
+  await composer.fill("接着问一个问题");
+  await composer.dispatchEvent("keydown", { key: "Enter", isComposing: true });
+  await composer.dispatchEvent("keydown", { key: "Enter", keyCode: 229 });
+  await expect(composer).toHaveValue("接着问一个问题");
+  await composer.press("Shift+Enter");
+  await composer.pressSequentially("Q2");
+  await expect(composer).toHaveValue("接着问一个问题\nQ2");
   const pending = page.waitForRequest("**/api/v1/qa/ask/stream");
-  await page.getByRole("button", { name: "提问", exact: true }).click();
+  await composer.press("Enter");
   expect((await pending).postDataJSON()).toMatchObject({
-    question: "接着问一个问题",
+    question: "接着问一个问题\nQ2",
     session_id: "8231eab2-571b-4268-9341-c42245378861",
     turn_id: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-7/),
   });

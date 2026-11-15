@@ -226,15 +226,22 @@ function QuestionComposer({
     >
       <textarea
         aria-label="馆藏问题"
+        enterKeyHint="send"
         placeholder="关于馆藏视频，你想了解什么？"
         maxLength={500}
         rows={2}
         className="block w-full resize-y rounded-md border border-border bg-background px-3 py-2 text-sm placeholder:text-muted-foreground"
         value={question}
         onChange={(e) => setQuestion(e.target.value)}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" || event.shiftKey) return;
+          // 部分输入法确认候选词时仅通过 keyCode 229 标记组合输入。
+          if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+          event.preventDefault();
+          if (!event.repeat) event.currentTarget.form?.requestSubmit();
+        }}
       />
-      <div className="mt-2 flex items-center justify-between gap-3">
-        <span className="text-xs text-muted-foreground">问答记录自动保存到当前会话</span>
+      <div className="mt-2 flex justify-end">
         {running ? (
           <Button type="button" variant="outline" disabled={!canStop} onClick={stop}>
             <Square aria-hidden="true" />
