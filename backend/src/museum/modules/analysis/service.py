@@ -4,7 +4,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from museum.modules.analysis.bailian import Bailian, ModelError
+from museum.modules.analysis.bailian import BailianEmbedding, ModelError
 from museum.modules.analysis.contracts import (
     SearchSegmentsRequest,
     SearchSegmentsResponse,
@@ -18,16 +18,18 @@ from museum.shared.storage.s3 import ObjectStorage
 
 
 class SegmentService:
-    def __init__(self, session: AsyncSession, models: Bailian, storage: ObjectStorage) -> None:
+    def __init__(
+        self, session: AsyncSession, embedding: BailianEmbedding, storage: ObjectStorage
+    ) -> None:
         self.session = session
-        self.models = models
+        self.embedding = embedding
         self.storage = storage
 
     async def search(self, request: SearchSegmentsRequest) -> SearchSegmentsResponse:
         try:
             # 在线检索须在网关等待响应头的 30 秒内返回；worker 的离线调用可以更久。
             async with asyncio.timeout(23):
-                vector = await self.models.embed(request.query, [])
+                vector = await self.embedding.embed(request.query, [])
         except TimeoutError as exc:
             raise AppError("SEARCH_MODEL_UNAVAILABLE", "文本向量请求超时，请重试", 503) from exc
         except ModelError as exc:

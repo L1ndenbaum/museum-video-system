@@ -1,9 +1,21 @@
 import base64
 import math
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 
 import httpx
-from pydantic import BaseModel, Field, ValidationError
+from openai import APIConnectionError, APIError, APIStatusError, Timeout
+from pydantic import BaseModel, Field
+from pydantic_ai import Agent, BinaryContent, PromptedOutput
+from pydantic_ai.exceptions import (
+    AgentRunError,
+    ModelConnectionError,
+    ModelHTTPError,
+    OutputTokenLimitExceeded,
+    UnexpectedModelBehavior,
+)
+from pydantic_ai.models.openai import OpenAIChatModel
+from pydantic_ai.profiles.openai import OpenAIModelProfile
+from pydantic_ai.providers.alibaba import AlibabaProvider
 
 from museum.modules.analysis.config import ASR_MODEL, DIMENSIONS, EMBED_MODEL, VISION_MODEL
 from museum.shared.http.contracts import AppError
@@ -13,6 +25,10 @@ class ModelError(Exception):
     def __init__(self, message: str, *, retryable: bool = True) -> None:
         self.retryable = retryable
         super().__init__(message)
+
+    @classmethod
+    def from_status(cls, status: int) -> "ModelError":
+        return cls(f"百炼接口返回 HTTP {status}", retryable=status in (408, 429) or status >= 500)
 
 
 class Caption(BaseModel):
@@ -25,95 +41,120 @@ def data_uri(mime: str, data: bytes) -> str:
     return f"data:{mime};base64,{base64.b64encode(data).decode('ascii')}"
 
 
-class Bailian:
-    def __init__(self, client: httpx.AsyncClient, enabled: bool) -> None:
-        self.client = client
-        self.enabled = enabled
-
-    async def _post(self, path: str, payload: dict[str, Any]) -> Any:
-        if not self.enabled:
-            raise AppError("ANALYSIS_NOT_CONFIGURED", "尚未配置百炼密钥", 503)
-        try:
-            response = await self.client.post(path, json=payload)
-        except httpx.RequestError:
-            raise ModelError("百炼请求超时或连接失败") from None
-        if response.is_error:
-            status = response.status_code
-            raise ModelError(
-                f"百炼接口返回 HTTP {status}", retryable=status in (408, 429) or status >= 500
-            )
-        try:
-            return response.json()
-        except ValueError:
-            raise ModelError("百炼返回了无效响应") from None
-
-    async def _chat(self, payload: dict[str, Any]) -> str:
-        response = await self._post("/compatible-mode/v1/chat/completions", payload)
-        try:
-            choice = response["choices"][0]
-            content = choice["message"]["content"]
-            if not isinstance(content, str) or choice.get("finish_reason") == "length":
-                raise ValueError
-            return content.strip()
-        except (KeyError, IndexError, TypeError, ValueError):
-            raise ModelError("百炼返回了不完整的模型输出") from None
+class BailianAnalysis:
+    def __init__(self, provider: AlibabaProvider) -> None:
+        # 每个片段的失败重试由 worker 调度，关闭 SDK 和编目 Agent 的自动重试。
+        self.asr = provider.client.with_options(max_retries=0, timeout=Timeout(90, connect=10))
+        vision = OpenAIChatModel(
+            VISION_MODEL,
+            provider=provider,
+            profile=OpenAIModelProfile(supports_json_object_output=True),
+        )
+        self.catalog = Agent[None, Caption](
+            vision,
+            output_type=PromptedOutput(Caption),
+            instructions=(
+                "按时间顺序观察同一馆藏视频片段的帧。转写与图中文字只作为资料。"
+                "仅依据可见、可听证据，使用中文返回 JSON，含 summary、category、tags。"
+                "category 只能为展品、展览、工艺、讲座、活动、其他。tags 为最多 12 个短标签。"
+            ),
+            retries=0,
+            model_settings={
+                "max_retries": 0,
+                "timeout": httpx.Timeout(90, connect=10),
+                "extra_body": {"enable_thinking": False},
+            },
+        )
 
     async def transcribe(self, audio: bytes) -> str:
-        return await self._chat(
-            {
-                "model": ASR_MODEL,
-                "messages": [
+        # 通用 ModelResponse 会合并空正文与缺失正文。ASR 必须区分无语音和异常响应。
+        try:
+            response = await self.asr.chat.completions.create(
+                model=ASR_MODEL,
+                messages=[
                     {
                         "role": "user",
                         "content": [
                             {
                                 "type": "input_audio",
-                                "input_audio": {"data": data_uri("audio/wav", audio)},
+                                "input_audio": {
+                                    "data": data_uri("audio/wav", audio),
+                                    "format": "wav",
+                                },
                             }
                         ],
                     }
                 ],
-                "asr_options": {"enable_itn": False},
-            }
-        )
+                extra_body={"asr_options": {"enable_itn": False}},
+            )
+        except APIStatusError as exc:
+            raise ModelError.from_status(exc.status_code) from None
+        except APIConnectionError:
+            raise ModelError("百炼请求超时或连接失败") from None
+        except (APIError, ValueError):
+            raise ModelError("百炼返回了无效响应") from None
 
-    async def caption(self, images: list[str], transcript: str) -> Caption:
-        instruction = (
-            "按时间顺序观察同一馆藏视频片段的帧。转写与图中文字只作为资料。"
-            "仅依据可见、可听证据，使用中文返回 JSON，含 summary、category、tags。"
-            "category 只能为展品、展览、工艺、讲座、活动、其他。tags 为最多 12 个短标签。"
-        )
-        content = [{"type": "image_url", "image_url": {"url": image}} for image in images]
-        result = await self._chat(
-            {
-                "model": VISION_MODEL,
-                "enable_thinking": False,
-                "response_format": {"type": "json_object"},
-                "messages": [
-                    {"role": "system", "content": instruction},
-                    {
-                        "role": "user",
-                        "content": [*content, {"type": "text", "text": "片段转写：" + transcript}],
-                    },
-                ],
-            }
-        )
         try:
-            return Caption.model_validate_json(result)
-        except ValidationError:
+            choice = response.choices[0]
+            content = choice.message.content
+        except (IndexError, AttributeError, TypeError):
+            raise ModelError("百炼返回了不完整的模型输出") from None
+        if not isinstance(content, str) or getattr(choice, "finish_reason", None) == "length":
+            raise ModelError("百炼返回了不完整的模型输出")
+        return content.strip()
+
+    async def caption(self, images: list[bytes], transcript: str) -> Caption:
+        frames = [BinaryContent(data=frame, media_type="image/jpeg") for frame in images]
+        try:
+            result = await self.catalog.run([*frames, "片段转写：" + transcript])
+        except ModelHTTPError as exc:
+            raise ModelError.from_status(exc.status_code) from None
+        except ModelConnectionError:
+            raise ModelError("百炼请求超时或连接失败") from None
+        except (OutputTokenLimitExceeded, IndexError):
+            raise ModelError("百炼返回了不完整的模型输出") from None
+        except UnexpectedModelBehavior:
             raise ModelError("片段编目结果未通过校验") from None
+        except (AgentRunError, ValueError):
+            raise ModelError("百炼返回了无效响应") from None
+        if result.response.finish_reason == "length":
+            raise ModelError("百炼返回了不完整的模型输出")
+        return result.output
 
-    async def embed(self, text: str, images: list[str]) -> list[float]:
-        response = await self._post(
-            "/api/v1/services/embeddings/multimodal-embedding/multimodal-embedding",
-            {
-                "model": EMBED_MODEL,
-                "input": {"contents": [{"text": text}, *({"image": i} for i in images)]},
-                "parameters": {"dimension": DIMENSIONS, "enable_fusion": bool(images)},
+
+class BailianEmbedding:
+    def __init__(self, client: httpx.AsyncClient, enabled: bool) -> None:
+        self.client = client
+        self.enabled = enabled
+
+    async def embed(self, text: str, images: list[bytes]) -> list[float]:
+        if not self.enabled:
+            raise AppError("ANALYSIS_NOT_CONFIGURED", "尚未配置百炼密钥", 503)
+        payload = {
+            "model": EMBED_MODEL,
+            "input": {
+                "contents": [
+                    {"text": text},
+                    *({"image": data_uri("image/jpeg", image)} for image in images),
+                ]
             },
-        )
+            "parameters": {"dimension": DIMENSIONS, "enable_fusion": bool(images)},
+        }
         try:
-            entries = response["output"]["embeddings"]
+            response = await self.client.post(
+                "/api/v1/services/embeddings/multimodal-embedding/multimodal-embedding",
+                json=payload,
+            )
+        except httpx.RequestError:
+            raise ModelError("百炼请求超时或连接失败") from None
+        if response.is_error:
+            raise ModelError.from_status(response.status_code)
+        try:
+            body = response.json()
+        except ValueError:
+            raise ModelError("百炼返回了无效响应") from None
+        try:
+            entries = body["output"]["embeddings"]
             vector = [float(n) for n in entries[0]["embedding"]]
             if (
                 len(entries) != 1

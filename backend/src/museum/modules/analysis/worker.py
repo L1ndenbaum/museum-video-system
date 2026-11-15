@@ -9,7 +9,7 @@ from uuid import uuid4
 from sqlalchemy import select
 
 from museum.modules.analysis import media
-from museum.modules.analysis.bailian import Bailian, ModelError, data_uri
+from museum.modules.analysis.bailian import BailianAnalysis, BailianEmbedding, ModelError
 from museum.modules.analysis.config import AnalysisConfig
 from museum.modules.analysis.jobs import LEASE_TIME, Claim, Jobs, LeaseLost
 from museum.modules.analysis.models import Segment
@@ -22,9 +22,16 @@ logger = logging.getLogger("museum.analysis.worker")
 
 
 class Analyzer:
-    def __init__(self, jobs: Jobs, models: Bailian, storage: ObjectStorage) -> None:
+    def __init__(
+        self,
+        jobs: Jobs,
+        models: BailianAnalysis,
+        embedding: BailianEmbedding,
+        storage: ObjectStorage,
+    ) -> None:
         self.jobs = jobs
         self.models = models
+        self.embedding = embedding
         self.storage = storage
 
     async def process(self, claim: Claim, directory: Path) -> None:
@@ -64,9 +71,7 @@ class Analyzer:
         if row and row.indexed:
             return
         times = row.frame_times_ms if row else await media.sample_times(preview, start, end)
-        images = [
-            data_uri("image/jpeg", frame) for frame in await media.read_frames(preview, times)
-        ]
+        images = await media.read_frames(preview, times)
         if row:
             segment_id, summary, transcript, category, tags = (
                 row.id,
@@ -96,7 +101,9 @@ class Analyzer:
                         transcript=transcript,
                     )
                 )
-        vector = await self.models.embed("\n".join([summary, category, *tags, transcript]), images)
+        vector = await self.embedding.embed(
+            "\n".join([summary, category, *tags, transcript]), images
+        )
         async with self.jobs.locked(claim) as (session, _):
             segment = await session.get_one(Segment, segment_id)
             segment.embedding = vector
@@ -155,7 +162,8 @@ async def main() -> None:
             await asyncio.Event().wait()
         analyzer = Analyzer(
             await container.get(Jobs),
-            await container.get(Bailian),
+            await container.get(BailianAnalysis),
+            await container.get(BailianEmbedding),
             await container.get(ObjectStorage),
         )
         while True:

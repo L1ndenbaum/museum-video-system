@@ -6,7 +6,7 @@ from pydantic_ai.models.openai import OpenAIChatModel
 from pydantic_ai.providers.alibaba import AlibabaProvider
 
 from museum.modules.accounts.service import AccountService, Passwords
-from museum.modules.analysis.bailian import Bailian
+from museum.modules.analysis.bailian import BailianAnalysis, BailianEmbedding
 from museum.modules.analysis.config import AnalysisConfig
 from museum.modules.analysis.contracts import SearchSegmentsRequest, SearchSegmentsResponse
 from museum.modules.analysis.jobs import Jobs
@@ -51,34 +51,38 @@ class AppProvider(Provider):
             yield storage
 
     @provide(scope=Scope.APP)
-    async def models(self, config: AnalysisConfig) -> AsyncIterator[Bailian]:
+    async def alibaba(self, config: AnalysisConfig) -> AsyncIterator[AlibabaProvider]:
+        if not config.enabled:
+            raise AppError("ANALYSIS_NOT_CONFIGURED", "尚未配置百炼密钥", 503)
+        async with AlibabaProvider(
+            api_key=config.api_key.get_secret_value(),
+            base_url=config.endpoint.rstrip("/") + "/compatible-mode/v1",
+        ) as provider:
+            yield provider
+
+    analysis_models = provide(BailianAnalysis, scope=Scope.APP)
+
+    @provide(scope=Scope.APP)
+    async def embedding(self, config: AnalysisConfig) -> AsyncIterator[BailianEmbedding]:
         async with httpx.AsyncClient(
             base_url=config.endpoint,
             timeout=httpx.Timeout(90, connect=10),
             headers={"Authorization": f"Bearer {config.api_key.get_secret_value()}"},
         ) as client:
-            yield Bailian(client, config.enabled)
+            yield BailianEmbedding(client, config.enabled)
 
     segments = provide(SegmentService, scope=Scope.REQUEST)
 
     @provide(scope=Scope.APP)
     async def questions(
-        self, settings: Settings, container: AsyncContainer
+        self, settings: Settings, container: AsyncContainer, provider: AlibabaProvider
     ) -> AsyncIterator[QuestionService]:
-        config = settings.analysis
-        if not config.enabled:
-            raise AppError("ANALYSIS_NOT_CONFIGURED", "尚未配置百炼密钥", 503)
-
         async def search(request: SearchSegmentsRequest) -> SearchSegmentsResponse:
             # 检索后立即归还数据库连接，避免生成回答期间占用连接池。
             async with container() as scope:
                 segments = await scope.get(SegmentService)
                 return await segments.search(request)
 
-        provider = AlibabaProvider(
-            api_key=config.api_key.get_secret_value(),
-            base_url=config.endpoint.rstrip("/") + "/compatible-mode/v1",
-        )
         async with build_agent(OpenAIChatModel(settings.qa.model, provider=provider)) as agent:
             yield QuestionService(agent, search)
 
