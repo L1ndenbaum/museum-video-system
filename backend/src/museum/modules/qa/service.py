@@ -9,7 +9,6 @@ from pydantic_ai import Agent, AgentRunResultEvent, ModelRetry, RunContext, Tool
 from pydantic_ai.exceptions import AgentRunError, RunTimedOut
 from pydantic_ai.models import Model
 from pydantic_ai.settings import ModelSettings
-from pydantic_ai.usage import UsageLimits
 
 from museum.modules.analysis.contracts import (
     SearchSegmentsRequest,
@@ -130,9 +129,7 @@ class QuestionService:
         evidence = Evidence(self.search)
         projector = QuestionProjector()
         try:
-            async with self.agent.run_stream_events(
-                question, deps=evidence, usage_limits=UsageLimits(request_limit=4), timeout=55
-            ) as events:
+            async with self.agent.run_stream_events(question, deps=evidence, timeout=55) as events:
                 async for event in events:
                     if isinstance(event, AgentRunResultEvent):
                         # 引用只从本轮命中集还原，在输出校验成功之前不签发可播放引用。
@@ -163,7 +160,12 @@ class QuestionService:
             failure = TurnFailed(code="QA_TIMEOUT", message="问答超时，请稍后重试")
         except AppError as exc:
             failure = TurnFailed(code=exc.code, message=exc.message)
-        except AgentRunError:
+        except AgentRunError as exc:
+            # 仅记录类型以区分上游与运行预算错误，避免第三方异常正文泄露上下文。
+            logging.getLogger(__name__).info(
+                "问答模型调用失败",
+                extra={"turn_id": str(turn_id), "error_type": type(exc).__name__},
+            )
             failure = TurnFailed(code="QA_UNAVAILABLE", message="暂时无法生成回答，请重试")
         except Exception:
             logging.getLogger(__name__).exception("问答执行失败", extra={"turn_id": str(turn_id)})

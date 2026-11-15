@@ -167,6 +167,7 @@ def test_reformulated_search_extends_sources_and_repeated_query_reuses_hits():
             search,
             ("search_segments", '{"query":', '"铸造"}'),
             ("search_segments", '{"query":', '"青铜器"}'),
+            ("search_segments", '{"query":', '"铸造"}'),
             ("answer_question", '{"paragraphs":[{"text":"工艺",', '"sources":[2,1]}]}'),
         )
     )
