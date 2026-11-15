@@ -99,7 +99,9 @@ services:
     build:
       <<: *build
       dockerfile: backend/Dockerfile
-    environment: *analysis-env
+    environment:
+      <<: *analysis-env
+      MUSEUM_QA_MODEL: ${MUSEUM_QA_MODEL:-qwen-plus}
     restart: unless-stopped
     depends_on:
       migrate:

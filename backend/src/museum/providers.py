@@ -2,18 +2,23 @@ from collections.abc import AsyncIterator
 
 import httpx
 from dishka import AsyncContainer, Provider, Scope, from_context, make_async_container, provide
+from pydantic_ai.models.openai import OpenAIChatModel
+from pydantic_ai.providers.alibaba import AlibabaProvider
 
 from museum.modules.accounts.service import AccountService, Passwords
 from museum.modules.analysis.bailian import Bailian
 from museum.modules.analysis.config import AnalysisConfig
+from museum.modules.analysis.contracts import SearchSegmentsRequest, SearchSegmentsResponse
 from museum.modules.analysis.jobs import Jobs
 from museum.modules.analysis.service import SegmentService
+from museum.modules.qa.service import QuestionService, build_agent
 from museum.modules.videos.config import UploadConfig
 from museum.modules.videos.multipart import MultipartService
 from museum.modules.videos.service import VideoService
 from museum.shared.config.settings import Settings
 from museum.shared.db.config import DatabaseConfig
 from museum.shared.db.db import DatabaseProvider
+from museum.shared.http.contracts import AppError
 from museum.shared.storage.config import StorageConfig
 from museum.shared.storage.s3 import ObjectStorage, open_storage
 
@@ -55,6 +60,28 @@ class AppProvider(Provider):
             yield Bailian(client, config.enabled)
 
     segments = provide(SegmentService, scope=Scope.REQUEST)
+
+    @provide(scope=Scope.APP)
+    async def questions(
+        self, settings: Settings, container: AsyncContainer
+    ) -> AsyncIterator[QuestionService]:
+        config = settings.analysis
+        if not config.enabled:
+            raise AppError("ANALYSIS_NOT_CONFIGURED", "尚未配置百炼密钥", 503)
+
+        async def search(request: SearchSegmentsRequest) -> SearchSegmentsResponse:
+            # 检索后立即归还数据库连接，避免生成回答期间占用连接池。
+            async with container() as scope:
+                segments = await scope.get(SegmentService)
+                return await segments.search(request)
+
+        provider = AlibabaProvider(
+            api_key=config.api_key.get_secret_value(),
+            base_url=config.endpoint.rstrip("/") + "/compatible-mode/v1",
+        )
+        async with build_agent(OpenAIChatModel(settings.qa.model, provider=provider)) as agent:
+            yield QuestionService(agent, search)
+
     jobs = provide(Jobs, scope=Scope.APP)
     passwords = provide(Passwords, scope=Scope.APP)
     accounts = provide(AccountService, scope=Scope.REQUEST)

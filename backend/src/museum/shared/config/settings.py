@@ -4,6 +4,7 @@ from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from museum.modules.analysis.config import AnalysisConfig
+from museum.modules.qa.config import QAConfig
 from museum.modules.videos.config import UploadConfig
 from museum.shared.config.origin import HttpOrigin
 from museum.shared.db.config import DatabaseConfig
@@ -23,6 +24,7 @@ class Settings(BaseSettings):
     log: LoggingConfig = Field(default_factory=LoggingConfig)
     storage: StorageConfig = Field(default_factory=StorageConfig)
     analysis: AnalysisConfig = Field(default_factory=AnalysisConfig)
+    qa: QAConfig = Field(default_factory=QAConfig)
     upload: UploadConfig = Field(default_factory=UploadConfig)
 
     @model_validator(mode="after")

@@ -7,6 +7,7 @@ from uuid import uuid4
 import pytest
 from dishka import Provider, Scope, make_async_container, provide
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -218,3 +219,20 @@ def test_multipart_recovers_merge_after_lost_storage_response(api):
     )
     assert client.post("/api/v1/videos/list", json={}).json()["data"]["total"] == 1
     storage.merge.assert_awaited_once()
+
+
+def test_question_without_session_is_rejected_before_model_setup(api):
+    client, _, _ = api
+    response = client.post("/api/v1/qa/ask", json={"question": "片段介绍了什么？"})
+    assert response.status_code == 401
+    assert response.json()["code"] == "SESSION_REQUIRED"
+
+
+def test_question_without_key_reports_service_unavailable(api):
+    client, _, settings = api
+    settings.analysis.api_key = SecretStr("")
+    response = client.post(
+        "/api/v1/qa/ask", headers={"X-User-ID": str(uuid4())}, json={"question": "片段介绍了什么？"}
+    )
+    assert response.status_code == 503
+    assert response.json()["code"] == "ANALYSIS_NOT_CONFIGURED"
