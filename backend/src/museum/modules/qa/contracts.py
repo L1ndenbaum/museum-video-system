@@ -5,6 +5,7 @@ from pydantic import Field, StringConstraints
 from museum.modules.analysis.contracts import SegmentHit
 from museum.shared.agent.protocol import (
     AgentMessage,
+    AgentReasoning,
     ItemDelta,
     ItemUpdated,
     ToolCall,
@@ -34,11 +35,13 @@ class SearchItem(ToolCall):
     hit_count: int | None = None
 
 
-class AnswerItem(AgentMessage[AnswerParagraph]):
-    pass
+class AnswerItem(AgentMessage):
+    paragraphs: list[AnswerParagraph] | None = None
 
 
-class QAItemUpdated(ItemUpdated[Annotated[SearchItem | AnswerItem, Field(discriminator="kind")]]):
+class QAItemUpdated(
+    ItemUpdated[Annotated[SearchItem | AnswerItem | AgentReasoning, Field(discriminator="kind")]]
+):
     pass
 
 

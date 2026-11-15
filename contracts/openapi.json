@@ -47,6 +47,40 @@
         "title": "AccountInfo",
         "type": "object"
       },
+      "AgentReasoning": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "reasoning",
+            "default": "reasoning",
+            "title": "Kind",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "completed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "text"
+        ],
+        "title": "AgentReasoning",
+        "type": "object"
+      },
       "AnswerItem": {
         "additionalProperties": false,
         "properties": {
@@ -61,11 +95,18 @@
             "type": "string"
           },
           "paragraphs": {
-            "items": {
-              "$ref": "#/components/schemas/AnswerParagraph"
-            },
-            "title": "Paragraphs",
-            "type": "array"
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AnswerParagraph"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paragraphs"
           },
           "status": {
             "enum": [
@@ -74,12 +115,16 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
           }
         },
         "required": [
           "id",
           "status",
-          "paragraphs"
+          "text"
         ],
         "title": "AnswerItem",
         "type": "object"
@@ -460,11 +505,6 @@
             "title": "Item Id",
             "type": "string"
           },
-          "paragraph_index": {
-            "minimum": 0.0,
-            "title": "Paragraph Index",
-            "type": "integer"
-          },
           "text": {
             "title": "Text",
             "type": "string"
@@ -478,7 +518,6 @@
         },
         "required": [
           "item_id",
-          "paragraph_index",
           "text"
         ],
         "title": "ItemDelta",
@@ -781,6 +820,7 @@
             "discriminator": {
               "mapping": {
                 "agent_message": "#/components/schemas/AnswerItem",
+                "reasoning": "#/components/schemas/AgentReasoning",
                 "tool_call": "#/components/schemas/SearchItem"
               },
               "propertyName": "kind"
@@ -791,6 +831,9 @@
               },
               {
                 "$ref": "#/components/schemas/AnswerItem"
+              },
+              {
+                "$ref": "#/components/schemas/AgentReasoning"
               }
             ],
             "title": "Item"
@@ -825,8 +868,8 @@
             "type": "string"
           },
           "version": {
-            "const": 1,
-            "default": 1,
+            "const": 2,
+            "default": 2,
             "title": "Version",
             "type": "integer"
           }

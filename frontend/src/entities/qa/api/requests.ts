@@ -1,22 +1,16 @@
-import type {
-  AskQuestionRequest,
-  AnswerParagraph,
-  QAStreamEvent,
-  SearchItem,
-} from "@/shared/api/generated";
+import type { AskQuestionRequest, QAItemUpdated, QAStreamEvent } from "@/shared/api/generated";
 import { http } from "@/shared/api/http";
 import { readTurn, type Turn } from "@/shared/agent/turn";
 
 const openStream = http.sse.post<AskQuestionRequest>("/qa/ask/stream");
-export type QuestionTurn = Turn<SearchItem, AnswerParagraph>;
+export type QuestionTurn = Turn<QAItemUpdated["item"]>;
 
 export function requestAnswer(
   request: { body: AskQuestionRequest },
   options: { signal: AbortSignal },
 ) {
-  return readTurn<SearchItem, AnswerParagraph>(
+  return readTurn<QAItemUpdated["item"]>(
     openStream(request, options),
     (data) => JSON.parse(data) as QAStreamEvent,
-    (text) => ({ text, citations: [] }),
   );
 }

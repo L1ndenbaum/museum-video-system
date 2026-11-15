@@ -21,11 +21,18 @@ class ToolCall(ProtocolModel):
     status: Literal["running", "completed", "failed"]
 
 
-class AgentMessage[Paragraph](ProtocolModel):
+class AgentMessage(ProtocolModel):
     id: str
     kind: Literal["agent_message"] = "agent_message"
     status: Literal["draft", "completed"]
-    paragraphs: list[Paragraph]
+    text: str
+
+
+class AgentReasoning(ProtocolModel):
+    id: str
+    kind: Literal["reasoning"] = "reasoning"
+    status: Literal["draft", "completed"]
+    text: str
 
 
 class TurnStarted(ProtocolModel):
@@ -41,7 +48,6 @@ class ItemUpdated[Item](ProtocolModel):
 class ItemDelta(ProtocolModel):
     type: Literal["item_delta"] = "item_delta"
     item_id: str
-    paragraph_index: int = Field(ge=0)
     text: str
 
 
@@ -56,7 +62,7 @@ class TurnFailed(ProtocolModel):
 
 
 class TurnEvent[Event](ProtocolModel):
-    version: Literal[1] = 1
+    version: Literal[2] = 2
     turn_id: UUID
     sequence: int = Field(ge=1)
     event: Event

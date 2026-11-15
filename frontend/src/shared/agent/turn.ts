@@ -1,16 +1,15 @@
 import type { SseMessage } from "@stellarmesh/sdk";
-import type { ItemDelta, TurnCompleted, TurnFailed, TurnStarted } from "@/shared/api/generated";
+import type {
+  AgentReasoning,
+  ItemDelta,
+  TurnCompleted,
+  TurnFailed,
+  TurnStarted,
+} from "@/shared/api/generated";
 
-type Tool = { id: string; kind: "tool_call" };
-type Paragraph = { text: string };
-type Message<P> = {
-  id: string;
-  kind: "agent_message";
-  status: "draft" | "completed";
-  paragraphs: P[];
-};
-type Item<T, P> = T | Message<P>;
-type Frame<T, P> = {
+type TextItem = { id: string; kind: "agent_message"; status: "draft" | "completed"; text: string };
+type StreamItem = TextItem | AgentReasoning | { id: string; kind: "tool_call" };
+type Frame<Item> = {
   version: number;
   turn_id: string;
   sequence: number;
@@ -19,29 +18,28 @@ type Frame<T, P> = {
     | TurnCompleted
     | TurnFailed
     | ItemDelta
-    | { type: "item_updated"; item: Item<T, P> };
+    | { type: "item_updated"; item: Item };
 };
 
-export type Turn<T, P> = {
+export type Turn<Item> = {
   question: string;
-  items: Item<T, P>[];
+  items: Item[];
   status: "running" | "completed" | "failed" | "stopped" | "interrupted";
   error?: string;
 };
 
-export async function* readTurn<T extends Tool, P extends Paragraph>(
+export async function* readTurn<Item extends StreamItem>(
   stream: AsyncIterable<SseMessage>,
-  decode: (data: string) => Frame<T, P>,
-  draftParagraph: (text: string) => P,
-): AsyncGenerator<Turn<T, P>> {
-  let turn: Turn<T, P> = { question: "", items: [], status: "running" };
+  decode: (data: string) => Frame<Item>,
+): AsyncGenerator<Turn<Item>> {
+  let turn: Turn<Item> = { question: "", items: [], status: "running" };
   let sequence = 0;
   let turnId: string | undefined;
   for await (const frame of stream) {
     if (frame.event !== "turn_event") continue;
     const { version, turn_id, sequence: next, event } = decode(frame.data);
     if (
-      version !== 1 ||
+      version !== 2 ||
       !turn_id ||
       (turnId && turnId !== turn_id) ||
       !Number.isSafeInteger(next) ||
@@ -74,21 +72,14 @@ export async function* readTurn<T extends Tool, P extends Paragraph>(
       case "item_delta": {
         const index = turn.items.findIndex((value) => value.id === event.item_id);
         const item = turn.items[index];
-        const i = event.paragraph_index;
-        if (
-          item?.kind !== "agent_message" ||
-          item.status !== "draft" ||
-          !Number.isSafeInteger(i) ||
-          i < 0 ||
-          i > item.paragraphs.length
-        ) {
-          throw new Error("回答增量无法应用，请重新提问。");
+        if (!item || item.kind === "tool_call" || item.status !== "draft") {
+          throw new Error("消息增量无法应用，请重新提问。");
         }
-        const paragraphs = [...item.paragraphs];
-        paragraphs[i] = draftParagraph((paragraphs[i]?.text ?? "") + event.text);
         turn = {
           ...turn,
-          items: turn.items.map((old, i) => (i === index ? { ...item, paragraphs } : old)),
+          items: turn.items.map((old, i) =>
+            i === index ? { ...item, text: item.text + event.text } : old,
+          ),
         };
         break;
       }

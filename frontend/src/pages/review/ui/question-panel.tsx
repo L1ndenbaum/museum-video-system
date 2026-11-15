@@ -77,58 +77,76 @@ function AnswerTurn({
       <h3 className="whitespace-pre-wrap break-words font-heading text-lg leading-relaxed">
         {turn.question}
       </h3>
-      {turn.items.map((item) => {
-        if (item.kind === "tool_call")
+      {/* 最终回答跟在本轮过程之后，即使模型在选择工具前已经输出过草稿。 */}
+      {[...turn.items]
+        .sort((a, b) => Number(a.kind === "agent_message") - Number(b.kind === "agent_message"))
+        .map((item) => {
+          if (item.kind === "tool_call")
+            return (
+              <SearchStep
+                key={item.id}
+                item={item}
+                running={running}
+                expanded={running && !hasAnswer}
+              />
+            );
+          if (item.kind === "reasoning")
+            return (
+              <details
+                className="my-3 border-l border-border pl-4 text-xs text-muted-foreground"
+                key={item.id}
+              >
+                <summary className="cursor-pointer">
+                  {running && item.status === "draft" ? "正在思考" : "模型思考"}
+                </summary>
+                <p className="mt-2 whitespace-pre-wrap break-words leading-relaxed">{item.text}</p>
+              </details>
+            );
+          if (item.status === "draft" && (!running || !item.text)) return null;
           return (
-            <SearchStep
-              key={item.id}
-              item={item}
-              running={running}
-              expanded={running && !hasAnswer}
-            />
-          );
-        if (item.status === "draft" && !running) return null;
-        return (
-          <div key={item.id} className="space-y-4">
-            <div className="flex items-center gap-2 text-xs font-medium text-primary">
-              <BookOpenText aria-hidden="true" className="size-4" />
-              {item.status === "draft" ? "正在整理回答" : "馆藏回答"}
-            </div>
-            {item.status === "completed" && !item.paragraphs.length && (
-              <p className="text-sm text-muted-foreground">
-                现有视频片段不足以回答这个问题。可以换一个画面、展品或讲解细节再问。
-              </p>
-            )}
-            {item.paragraphs.map((p, i) => (
-              <div key={i} className="space-y-2">
-                <p className="whitespace-pre-wrap break-words text-sm leading-7">{p.text}</p>
-                {item.status === "completed" && p.citations.length > 0 && (
-                  <ul aria-label="引用片段" className="flex flex-wrap gap-2">
-                    {p.citations.map((hit) => (
-                      <li key={hit.id} className="min-w-0 max-w-full">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="max-w-full gap-2 border-border text-primary"
-                          onClick={() => onPlay(hit)}
-                        >
-                          <Play aria-hidden="true" className="size-3.5" />
-                          <span className="truncate">{hit.filename}</span>
-                          <span className="shrink-0 tabular-nums">
-                            {timestamp(hit.start_ms)} – {timestamp(hit.end_ms)}
-                          </span>
-                        </Button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+            <div key={item.id} className="space-y-4">
+              <div className="flex items-center gap-2 text-xs font-medium text-primary">
+                <BookOpenText aria-hidden="true" className="size-4" />
+                {item.status === "draft" ? "正在整理回答" : "馆藏回答"}
               </div>
-            ))}
-          </div>
-        );
-      })}
+              {item.status === "completed" && item.paragraphs?.length === 0 && (
+                <p className="text-sm text-muted-foreground">
+                  现有视频片段不足以回答这个问题。可以换一个画面、展品或讲解细节再问。
+                </p>
+              )}
+              {!item.paragraphs && (
+                <p className="whitespace-pre-wrap break-words text-sm leading-7">{item.text}</p>
+              )}
+              {item.paragraphs?.map((p, i) => (
+                <div key={i} className="space-y-2">
+                  <p className="whitespace-pre-wrap break-words text-sm leading-7">{p.text}</p>
+                  {item.status === "completed" && p.citations.length > 0 && (
+                    <ul aria-label="引用片段" className="flex flex-wrap gap-2">
+                      {p.citations.map((hit) => (
+                        <li key={hit.id} className="min-w-0 max-w-full">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="max-w-full gap-2 border-border text-primary"
+                            onClick={() => onPlay(hit)}
+                          >
+                            <Play aria-hidden="true" className="size-3.5" />
+                            <span className="truncate">{hit.filename}</span>
+                            <span className="shrink-0 tabular-nums">
+                              {timestamp(hit.start_ms)} – {timestamp(hit.end_ms)}
+                            </span>
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ))}
+            </div>
+          );
+        })}
       {running && !turn.items.length && (
-        <output className="text-xs text-muted-foreground">正在准备检索…</output>
+        <output className="text-xs text-muted-foreground">正在准备回答…</output>
       )}
       {turn.status === "stopped" && <p className="text-sm text-muted-foreground">已停止回答</p>}
       {turn.error && (
@@ -176,7 +194,7 @@ export function QuestionPanel({ onPlay }: { onPlay: (hit: SegmentHit) => void })
             <BookOpenText aria-hidden="true" className="mb-4 size-6 text-primary" />
             <h2 className="text-xl">向馆藏提问</h2>
             <p className="mt-2 max-w-prose text-sm text-muted-foreground">
-              从视频画面或讲解中查找答案，点击回答下的引用可播放原片段。
+              可以直接提问，也可以请助手查找馆藏片段。回答附有引用时，点击即可播放。
             </p>
           </div>
         )}

@@ -306,6 +306,23 @@ export interface components {
       /** Username */
       username: string;
     };
+    /** AgentReasoning */
+    AgentReasoning: {
+      /** Id */
+      id: string;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: "reasoning";
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "draft" | "completed";
+      /** Text */
+      text: string;
+    };
     /** AnswerItem */
     AnswerItem: {
       /** Id */
@@ -316,12 +333,14 @@ export interface components {
        */
       kind: "agent_message";
       /** Paragraphs */
-      paragraphs: components["schemas"]["AnswerParagraph"][];
+      paragraphs?: components["schemas"]["AnswerParagraph"][] | null;
       /**
        * Status
        * @enum {string}
        */
       status: "draft" | "completed";
+      /** Text */
+      text: string;
     };
     /** AnswerParagraph */
     AnswerParagraph: {
@@ -545,8 +564,6 @@ export interface components {
     ItemDelta: {
       /** Item Id */
       item_id: string;
-      /** Paragraph Index */
-      paragraph_index: number;
       /** Text */
       text: string;
       /**
@@ -679,7 +696,10 @@ export interface components {
     /** QAItemUpdated */
     QAItemUpdated: {
       /** Item */
-      item: components["schemas"]["SearchItem"] | components["schemas"]["AnswerItem"];
+      item:
+        | components["schemas"]["SearchItem"]
+        | components["schemas"]["AnswerItem"]
+        | components["schemas"]["AgentReasoning"];
       /**
        * @description discriminator enum property added by openapi-typescript
        * @enum {string}
@@ -698,10 +718,10 @@ export interface components {
       turn_id: string;
       /**
        * Version
-       * @default 1
+       * @default 2
        * @constant
        */
-      version: 1;
+      version: 2;
     };
     /** SearchItem */
     SearchItem: {
@@ -894,6 +914,7 @@ export interface components {
 }
 export type AccountCredentials = components["schemas"]["AccountCredentials"];
 export type AccountInfo = components["schemas"]["AccountInfo"];
+export type AgentReasoning = components["schemas"]["AgentReasoning"];
 export type AnswerItem = components["schemas"]["AnswerItem"];
 export type AnswerParagraph = components["schemas"]["AnswerParagraph"];
 export type ApiEnvelope_AccountInfo_ = components["schemas"]["ApiEnvelope_AccountInfo_"];
