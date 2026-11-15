@@ -25,7 +25,13 @@ def upgrade() -> None:
 def _create_accounts() -> None:
     op.create_table(
         "museum_accounts",
-        sa.Column("id", sa.Uuid(), primary_key=True, comment="账号标识"),
+        sa.Column(
+            "id",
+            sa.Uuid(),
+            primary_key=True,
+            server_default=sa.text("uuidv7()"),
+            comment="账号标识",
+        ),
         sa.Column(
             "username", sa.String(32), nullable=False, unique=True, comment="规范化后的唯一登录名"
         ),
@@ -65,7 +71,13 @@ def _create_videos() -> None:
 def _create_analysis() -> None:
     op.create_table(
         "museum_analysis_jobs",
-        sa.Column("id", sa.Uuid(), primary_key=True, comment="分析任务标识"),
+        sa.Column(
+            "id",
+            sa.Uuid(),
+            primary_key=True,
+            server_default=sa.text("uuidv7()"),
+            comment="分析任务标识",
+        ),
         sa.Column(
             "video_id",
             sa.Uuid(),
@@ -96,7 +108,13 @@ def _create_analysis() -> None:
     op.create_index("ix_analysis_claim", "museum_analysis_jobs", ["status", "available_at"])
     op.create_table(
         "museum_video_segments",
-        sa.Column("id", sa.Uuid(), primary_key=True, comment="可检索片段标识"),
+        sa.Column(
+            "id",
+            sa.Uuid(),
+            primary_key=True,
+            server_default=sa.text("uuidv7()"),
+            comment="可检索片段标识",
+        ),
         sa.Column(
             "job_id",
             sa.Uuid(),
@@ -121,7 +139,13 @@ def _create_conversations() -> None:
     timestamp = sa.DateTime(timezone=True)
     op.create_table(
         "museum_sessions",
-        sa.Column("id", sa.Uuid(), primary_key=True, comment="问答会话 UUIDv7"),
+        sa.Column(
+            "id",
+            sa.Uuid(),
+            primary_key=True,
+            server_default=sa.text("uuidv7()"),
+            comment="问答会话 UUIDv7",
+        ),
         sa.Column("account_id", sa.Uuid(), nullable=False, comment="拥有该会话的登录账号标识"),
         sa.Column("title", sa.String(80), nullable=False, comment="会话列表的展示标题"),
         sa.Column("created_at", timestamp, nullable=False, comment="首次提问时间"),
