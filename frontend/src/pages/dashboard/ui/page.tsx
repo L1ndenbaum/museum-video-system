@@ -40,7 +40,7 @@ function LiveDashboard() {
         <StatCard
           label="影像证据"
           value="—"
-          hint="在 AI 编目台按内容检索片段"
+          hint="在馆藏问答中查找和播放片段"
           icon="ri-links-line"
           tone="accent"
         />
@@ -105,7 +105,7 @@ function LiveDashboard() {
             {[
               { title: "原始视频入库", desc: "上传、对象校验与版本登记", state: "已开放" },
               { title: "AI 理解与编目", desc: "关键帧、转写、摘要与标签", state: "自动处理" },
-              { title: "视频片段检索", desc: "搜索内容并定位播放", state: "已接入" },
+              { title: "馆藏问答", desc: "按内容查找片段，点击引用播放", state: "已接入" },
             ].map((step, i) => (
               <li key={step.title} className="flex gap-4">
                 <span className="font-label text-sm text-primary">0{i + 1}</span>

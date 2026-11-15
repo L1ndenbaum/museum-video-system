@@ -50,7 +50,7 @@ export default function LiveAssets() {
         actions={
           <>
             <Link to="/workbench/review" className="self-center text-sm text-primary">
-              检索片段 →
+              馆藏问答 →
             </Link>
             <Button
               variant="outline"

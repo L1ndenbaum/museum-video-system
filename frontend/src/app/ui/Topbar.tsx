@@ -92,20 +92,22 @@ export default function Topbar({
             交互演示 ↗
           </a>
         )}
-        <form onSubmit={handleSearch} className="relative hidden md:block">
-          <Search
-            aria-hidden="true"
-            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-          />
-          <input
-            type="search"
-            value={keyword}
-            onChange={(event) => setKeyword(event.target.value)}
-            placeholder={mode === "demo" ? "搜索当前页视频文件名" : "搜索视频片段"}
-            aria-label="全局搜索"
-            className="h-9 w-56 rounded border border-border bg-muted/70 pl-9 pr-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-primary/35 focus:bg-background lg:w-72"
-          />
-        </form>
+        {(mode === "demo" || location.pathname !== "/workbench/review") && (
+          <form onSubmit={handleSearch} className="relative hidden md:block">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            />
+            <input
+              type="search"
+              value={keyword}
+              onChange={(event) => setKeyword(event.target.value)}
+              placeholder={mode === "demo" ? "搜索当前页视频文件名" : "向馆藏提问或查找片段"}
+              aria-label="全局搜索"
+              className="h-9 w-56 rounded border border-border bg-muted/70 pl-9 pr-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-primary/35 focus:bg-background lg:w-72"
+            />
+          </form>
+        )}
 
         <div className="relative" ref={noticeRef}>
           <button

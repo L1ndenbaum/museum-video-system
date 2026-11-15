@@ -17,7 +17,7 @@ const pages = [
   ["/", "让每一帧影像"],
   ["/workbench", "工作台概览"],
   ["/workbench/assets", "媒资库"],
-  ["/workbench/review", "AI 编目工作台"],
+  ["/workbench/review", "馆藏问答"],
   ["/workbench/knowledge", "知识体系"],
   ["/workbench/graph", "知识图谱"],
   ["/workbench/market", "应用市场"],
@@ -78,7 +78,10 @@ test("演示页面完整可访问且不调用业务 API", async ({ page }) => {
   for (const [url, title] of pages) {
     await page.goto("/demo" + url);
     if (url === "/workbench") await expect(page.locator("h1")).toBeVisible();
-    else await expect(page.locator("h1")).toContainText(title);
+    else
+      await expect(page.locator("h1")).toContainText(
+        url === "/workbench/review" ? "AI 编目工作台" : title,
+      );
     await expect(page.getByText(/刷新后重置/)).toBeVisible();
   }
   expect(calls).toEqual([]);

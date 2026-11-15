@@ -41,7 +41,7 @@ const delta = frame(4, {
   text: "未经校验的草稿",
 });
 
-async function openQuestion(page: Page, body: string) {
+async function mockAccount(page: Page) {
   await page.route("**/api/v1/auth/me", (route) =>
     route.fulfill({
       json: {
@@ -51,10 +51,14 @@ async function openQuestion(page: Page, body: string) {
       },
     }),
   );
+}
+
+async function openQuestion(page: Page, body: string) {
+  await mockAccount(page);
   await page.route("**/api/v1/qa/ask/stream", (route) =>
     route.fulfill({ contentType: "text/event-stream", body }),
   );
-  await page.goto("/workbench/review?mode=qa");
+  await page.goto("/workbench/review");
   await page.getByLabel("馆藏问题").fill(question);
   await page.getByRole("button", { name: "提问", exact: true }).click();
 }
@@ -177,10 +181,36 @@ test("检索步骤读取工具结果，点击引用按片段 ID 请求播放", a
     started + searching + found + answer + frame(6, { type: "turn_completed" }),
   );
   await page.getByRole("button", { name: "找到 2 个候选片段" }).click();
-  await expect(page.getByText("制作蜡模", { exact: true })).toBeVisible();
+  const candidates = page.getByRole("list", { name: "候选片段" });
+  await expect(candidates.getByRole("button")).toHaveCount(2);
+  const candidatePlayback = page.waitForRequest("**/api/v1/segments/playback");
+  await candidates.getByRole("button", { name: /未引用.mp4/ }).click();
+  expect((await candidatePlayback).postDataJSON()).toEqual({
+    segment_id: "a94d71b9-8cec-40f5-af85-3da801bcee24",
+  });
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "找到 2 个候选片段" }).click();
   await expect(page.getByRole("button", { name: /未引用.mp4/ })).toHaveCount(0);
   const playback = page.waitForRequest("**/api/v1/segments/playback");
   await page.getByRole("button", { name: "铸造.mp4 0:30 – 0:46" }).click();
   expect((await playback).postDataJSON()).toEqual({ segment_id: hit.segment_id });
   await expect(page.getByRole("dialog")).toBeVisible();
+});
+
+test("全局搜索和旧问答链接均打开同一个提问框", async ({ page }) => {
+  await mockAccount(page);
+  const asks: string[] = [];
+  page.on("request", (request) => asks.push(request.url()));
+  await page.goto("/workbench/review?mode=qa");
+  await expect(page.getByRole("heading", { level: 1, name: "馆藏问答" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "馆藏问题" })).toBeEditable();
+  await expect(page.getByRole("searchbox")).toHaveCount(0);
+  await page.goto("/workbench/knowledge");
+  const search = page.getByRole("searchbox", { name: "全局搜索" });
+  await search.fill("制作蜡模");
+  await search.press("Enter");
+  await expect(page.getByRole("textbox", { name: "馆藏问题" })).toHaveValue("制作蜡模");
+  expect(
+    asks.filter((url) => url.endsWith("/segments/search") || url.endsWith("/qa/ask/stream")),
+  ).toEqual([]);
 });

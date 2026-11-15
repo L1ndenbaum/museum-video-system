@@ -10,33 +10,28 @@ import {
   Square,
 } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import type { ToolCallItem } from "@/shared/api/generated";
-import { CitedAnswer, type PlayableSegment } from "./cited-answer";
 import { Button } from "@/shared/ui/button";
+import { searchResults, type PlayableSegment } from "../model/search-results";
 import { useQuestions, type QuestionEntry } from "../model/use-questions";
-
-function searchCount(result: string | null | undefined): number | null {
-  if (result == null) return null;
-  try {
-    const hits: unknown = JSON.parse(result);
-    return Array.isArray(hits) ? hits.length : null;
-  } catch {
-    return null;
-  }
-}
+import { CitedAnswer } from "./cited-answer";
+import { ClipButton } from "./clip-button";
 
 function SearchStep({
   item,
+  onPlay,
   expanded,
   running,
 }: {
   item: ToolCallItem;
+  onPlay: (hit: PlayableSegment) => void;
   expanded: boolean;
   running: boolean;
 }) {
   const [manual, setManual] = useState<boolean | null>(null);
   const open = manual ?? expanded;
-  const count = useMemo(() => searchCount(item.result_text), [item.result_text]);
+  const hits = useMemo(() => searchResults(item), [item]);
   const pending = running && item.status === "running";
   const Icon = pending ? LoaderCircle : item.status === "completed" ? Check : CircleAlert;
   return (
@@ -54,17 +49,29 @@ function SearchStep({
         {pending
           ? "正在检索馆藏片段"
           : item.status === "completed"
-            ? count === null
+            ? hits === null
               ? "检索已完成"
-              : `找到 ${count} 个候选片段`
+              : `找到 ${hits.length} 个候选片段`
             : "检索未完成"}
         <ChevronDown aria-hidden="true" className={open ? "size-3.5 rotate-180" : "size-3.5"} />
       </button>
       {open && (
-        <p className="mt-2 flex items-baseline gap-2 break-all">
-          <Search aria-hidden="true" className="size-3 shrink-0 self-center" />
-          {typeof item.arguments.query === "string" && item.arguments.query}
-        </p>
+        <div className="mt-2 space-y-2">
+          <p className="mt-2 flex items-baseline gap-2 break-all">
+            <Search aria-hidden="true" className="size-3 shrink-0 self-center" />
+            {typeof item.arguments.query === "string" && item.arguments.query}
+          </p>
+          {hits && hits.length > 0 && (
+            <ol aria-label="候选片段" className="space-y-2">
+              {hits.map((hit) => (
+                <li key={hit.source}>
+                  <ClipButton hit={hit} onPlay={onPlay} />
+                  {hit.summary && <p className="mt-1 line-clamp-2">{hit.summary}</p>}
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
       )}
     </div>
   );
@@ -101,6 +108,7 @@ function AnswerTurn({
               <SearchStep
                 key={item.id}
                 item={item}
+                onPlay={onPlay}
                 running={running}
                 expanded={running && !hasAnswer}
               />
@@ -153,9 +161,59 @@ function AnswerTurn({
   );
 }
 
+function QuestionComposer({
+  initialQuestion,
+  running,
+  submit,
+  stop,
+}: {
+  initialQuestion: string;
+  running: boolean;
+  submit: (question: string) => void;
+  stop: () => void;
+}) {
+  const [question, setQuestion] = useState(initialQuestion);
+  return (
+    <form
+      className="border-t border-border bg-muted/40 px-5 py-4 sm:px-8"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (running || !question.trim()) return;
+        submit(question.trim());
+        setQuestion("");
+      }}
+    >
+      <textarea
+        aria-label="馆藏问题"
+        placeholder="关于馆藏视频，你想了解什么？"
+        maxLength={500}
+        rows={2}
+        className="block w-full resize-y rounded-md border border-border bg-background px-3 py-2 text-sm placeholder:text-muted-foreground"
+        value={question}
+        onChange={(e) => setQuestion(e.target.value)}
+      />
+      <div className="mt-2 flex items-center justify-between gap-3">
+        <span className="text-xs text-muted-foreground">每次独立提问 · 记录仅在本页保留</span>
+        {running ? (
+          <Button type="button" variant="outline" onClick={stop}>
+            <Square aria-hidden="true" />
+            停止回答
+          </Button>
+        ) : (
+          <Button type="submit" disabled={!question.trim()}>
+            <ArrowUp aria-hidden="true" />
+            提问
+          </Button>
+        )}
+      </div>
+    </form>
+  );
+}
+
 export function QuestionPanel({ onPlay }: { onPlay: (hit: PlayableSegment) => void }) {
   const { entries, ask, stop, running } = useQuestions();
-  const [question, setQuestion] = useState("");
+  const [params] = useSearchParams();
+  const initialQuestion = (params.get("q") ?? "").trim().slice(0, 500);
   const list = useRef<HTMLElement>(null);
   const follow = useRef(true);
   useLayoutEffect(() => {
@@ -163,8 +221,7 @@ export function QuestionPanel({ onPlay }: { onPlay: (hit: PlayableSegment) => vo
   }, [entries]);
   function submit(text: string) {
     follow.current = true;
-    setQuestion("");
-    void ask(text.trim());
+    void ask(text);
   }
   return (
     <section
@@ -193,37 +250,13 @@ export function QuestionPanel({ onPlay }: { onPlay: (hit: PlayableSegment) => vo
           <AnswerTurn key={turn.key} turn={turn} onPlay={onPlay} busy={running} retry={submit} />
         ))}
       </section>
-      <form
-        className="border-t border-border bg-muted/40 px-5 py-4 sm:px-8"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!running && question.trim()) submit(question);
-        }}
-      >
-        <textarea
-          aria-label="馆藏问题"
-          placeholder="关于馆藏视频，你想了解什么？"
-          maxLength={500}
-          rows={2}
-          className="block w-full resize-y rounded-md border border-border bg-background px-3 py-2 text-sm placeholder:text-muted-foreground"
-          value={question}
-          onChange={(e) => setQuestion(e.target.value)}
-        />
-        <div className="mt-2 flex items-center justify-between gap-3">
-          <span className="text-xs text-muted-foreground">每次独立提问 · 记录仅在本页保留</span>
-          {running ? (
-            <Button type="button" variant="outline" onClick={stop}>
-              <Square aria-hidden="true" />
-              停止回答
-            </Button>
-          ) : (
-            <Button type="submit" disabled={!question.trim()}>
-              <ArrowUp aria-hidden="true" />
-              提问
-            </Button>
-          )}
-        </div>
-      </form>
+      <QuestionComposer
+        key={initialQuestion}
+        initialQuestion={initialQuestion}
+        running={running}
+        submit={submit}
+        stop={stop}
+      />
     </section>
   );
 }
