@@ -7,7 +7,7 @@ from museum.shared.db.db import Base
 
 
 class Account(Base):
-    __tablename__ = "accounts"
+    __tablename__ = "museum_accounts"
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
     username: Mapped[str] = mapped_column(String(32), unique=True)

@@ -8,11 +8,11 @@ from museum.shared.db.db import Base
 
 
 class Video(Base):
-    __tablename__ = "videos"
+    __tablename__ = "museum_videos"
 
     __table_args__ = (UniqueConstraint("owner_id", "request_id", name="uq_videos_upload_request"),)
     # 旧资料及单次 PUT 会话保留空值，按原协议完成。
-    owner_id: Mapped[UUID | None] = mapped_column(ForeignKey("accounts.id"))
+    owner_id: Mapped[UUID | None] = mapped_column(ForeignKey("museum_accounts.id"))
     request_id: Mapped[UUID | None]
     multipart_id: Mapped[str | None] = mapped_column(String(1024))
     part_size: Mapped[int | None]
