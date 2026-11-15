@@ -41,6 +41,7 @@ function LivePage() {
             { path: "/api/v1/uploads/multipart/part", description: "签发分片上传地址" },
             { path: "/api/v1/uploads/multipart/abort", description: "放弃分片上传" },
             { path: "/api/v1/uploads/multipart/complete", description: "合并、校验对象并确认入库" },
+            { path: "/api/v1/qa/ask", description: "按馆藏片段回答问题并返回引用" },
             { path: "/api/v1/segments/search", description: "按文本检索已发布片段" },
             { path: "/api/v1/segments/playback", description: "获取片段时间和版本化播放地址" },
             { path: "/api/v1/analysis/retry", description: "重新提交失败的分析任务" },

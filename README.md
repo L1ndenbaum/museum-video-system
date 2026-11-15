@@ -43,6 +43,8 @@ docker compose --env-file .env.local up -d --build --wait
 
 在 **媒资库** 查看等待分析、分析中、失败原因和可检索状态。点击 **检索片段** 或在顶栏输入自然语言，结果展示时间、分类、标签、片段摘要和讲解转写。点击时间按钮即可从该位置播放。当前使用登录用户共享的馆藏读取范围。
 
+在 **AI 编目台 → 馆藏问答** 输入问题。问答 Agent 通过 Pydantic AI 的 AlibabaProvider 调用百炼，复用上述密钥和地域端点。默认问答模型为 `qwen-plus`，可通过 `MUSEUM_QA_MODEL` 指定支持工具调用的百炼模型。问题与检索到的片段资料会发送给该模型。每段回答附有可播放的视频引用，资料不足时页面会提示。每次提问独立处理。
+
 ```sh
 # 停止服务，保留数据库与对象存储卷
 docker compose --env-file .env.local down
@@ -118,6 +120,7 @@ Compose 按根环境文件的 `MUSEUM_ENVIRONMENT` 读取 `gateway/.env.local.ex
 | `POST /api/v1/uploads/multipart/abort` | 放弃本账号未完成的任务并释放分片 |
 | `POST /api/v1/videos/list` | 分页列出已入库视频及处理状态 |
 | `POST /api/v1/segments/search` | 按文本检索已发布版本的片段 |
+| `POST /api/v1/qa/ask` | 根据已发布片段回答馆藏问题，按段返回引用 |
 | `POST /api/v1/segments/playback` | 读取给定片段的起止时间及版本化播放地址 |
 | `POST /api/v1/analysis/retry` | 重试已失败的分析任务 |
 

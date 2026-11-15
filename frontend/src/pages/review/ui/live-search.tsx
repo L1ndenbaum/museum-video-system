@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Play, Search } from "lucide-react";
 import * as videoApi from "@/entities/video";
@@ -8,10 +8,8 @@ import { errorMessage } from "@/shared/lib/file";
 import { Button } from "@/shared/ui/button";
 import { Modal, PageHeader, Panel, inputClass } from "@/shared/ui/primitives";
 
-function timestamp(ms: number) {
-  const seconds = Math.floor(ms / 1000);
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-}
+import { timestamp } from "@/shared/lib/time";
+import { QuestionPanel } from "./question-panel";
 
 function captionTime(ms: number) {
   const parts = [Math.floor(ms / 3600000), Math.floor(ms / 60000) % 60, Math.floor(ms / 1000) % 60];
@@ -59,7 +57,15 @@ function SearchBox({ query, submit }: { query: string; submit: (query: string) =
   );
 }
 
-function ClipPlayer({ hit, close }: { hit: SegmentHit; close: () => void }) {
+function ClipPlayer({
+  hit,
+  autoPlay,
+  close,
+}: {
+  hit: SegmentHit;
+  autoPlay: boolean;
+  close: () => void;
+}) {
   const [mediaError, setMediaError] = useState(false);
   const playback = useQuery({
     queryKey: ["playback", hit.id],
@@ -83,6 +89,7 @@ function ClipPlayer({ hit, close }: { hit: SegmentHit; close: () => void }) {
           src={ticket.url}
           preload="auto"
           controls
+          autoPlay={autoPlay}
           playsInline
           aria-label="片段播放器"
           className="aspect-video w-full bg-black"
@@ -119,10 +126,9 @@ function ClipPlayer({ hit, close }: { hit: SegmentHit; close: () => void }) {
   );
 }
 
-export default function LiveSearch() {
+function SegmentSearch({ select }: { select: (hit: SegmentHit) => void }) {
   const [params, setParams] = useSearchParams();
   const query = params.get("q")?.trim() ?? "";
-  const [selected, select] = useState<SegmentHit | null>(null);
   const hits = useQuery({
     queryKey: ["segments", query],
     enabled: Boolean(query),
@@ -132,18 +138,12 @@ export default function LiveSearch() {
       videoApi.requestSegments({ body: { query, limit: 12 } }, { signal, timeout: 30000 }),
   });
   return (
-    <div className="space-y-5">
-      <PageHeader
-        eyebrow="AI Cataloging"
-        title="AI 编目工作台"
-        description="搜索馆藏影像的画面、标签和讲解内容，打开片段即可定位播放。"
-      />
+    <>
       <Panel title="视频片段检索">
         <SearchBox
           key={query}
           query={query}
           submit={(q) => {
-            select(null);
             setParams(q ? { q } : {});
           }}
         />
@@ -186,7 +186,47 @@ export default function LiveSearch() {
           </ol>
         </Panel>
       )}
-      {selected && <ClipPlayer key={selected.id} hit={selected} close={() => select(null)} />}
+    </>
+  );
+}
+
+export default function LiveSearch() {
+  const [params] = useSearchParams();
+  const asking = params.get("mode") === "qa";
+  const [selected, select] = useState<SegmentHit | null>(null);
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        eyebrow="AI Cataloging"
+        title="AI 编目工作台"
+        description="检索馆藏画面与讲解，或向馆藏提问并播放回答引用的片段。"
+      />
+      <nav
+        aria-label="馆藏查询方式"
+        className="flex gap-4 border-b border-foreground-950/15 text-sm"
+      >
+        {[
+          { name: "片段检索", to: "/workbench/review", active: !asking },
+          { name: "馆藏问答", to: "?mode=qa", active: asking },
+        ].map(({ name, to, active }) => (
+          <Link
+            key={name}
+            to={to}
+            aria-current={active ? "page" : undefined}
+            className={
+              active
+                ? "border-b-2 border-primary-600 pb-2 font-medium text-primary-700"
+                : "pb-2 text-foreground-600 hover:text-primary-700"
+            }
+          >
+            {name}
+          </Link>
+        ))}
+      </nav>
+      {asking ? <QuestionPanel onPlay={select} /> : <SegmentSearch select={select} />}
+      {selected && (
+        <ClipPlayer key={selected.id} hit={selected} autoPlay={asking} close={() => select(null)} />
+      )}
     </div>
   );
 }
