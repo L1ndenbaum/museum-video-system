@@ -43,13 +43,16 @@ export function WorkbenchLayout({ username }: { username?: string }) {
       <div className="min-w-0 flex-1">
         <Topbar username={username} onOpenMenu={() => setMobileOpen(true)} />
         {mode === "demo" && (
-          <div className="sticky top-16 z-30 flex flex-wrap items-center justify-between gap-2 border-b border-notice/40 bg-notice/10 px-4 py-2 text-xs text-notice md:px-6">
-            <span>
-              <strong>演示工作台</strong> · 全部为示例数据，修改仅在本次会话生效，刷新后重置。
-            </span>
-            <a href="/workbench" className="font-medium underline underline-offset-4">
-              退出演示，进入正式工作台
-            </a>
+          // 横幅吸顶，半透明提示色必须叠在不透明底色上，否则滚动内容会透出来。
+          <div className="sticky top-16 z-30 bg-background">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-notice/40 bg-notice/10 px-4 py-2 text-xs text-notice md:px-6">
+              <span>
+                <strong>演示工作台</strong> · 全部为示例数据，修改仅在本次会话生效，刷新后重置。
+              </span>
+              <a href="/workbench" className="font-medium underline underline-offset-4">
+                退出演示，进入正式工作台
+              </a>
+            </div>
           </div>
         )}
         <main

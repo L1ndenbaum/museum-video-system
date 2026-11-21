@@ -102,7 +102,7 @@ export default function Topbar({
               type="search"
               value={keyword}
               onChange={(event) => setKeyword(event.target.value)}
-              placeholder={mode === "demo" ? "搜索当前页视频文件名" : "向馆藏提问或查找片段"}
+              placeholder={mode === "demo" ? "搜索素材标题、主讲人或标签" : "向馆藏提问或查找片段"}
               aria-label="全局搜索"
               className="h-9 w-56 rounded border border-border bg-muted/70 pl-9 pr-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-primary/35 focus:bg-background lg:w-72"
             />
