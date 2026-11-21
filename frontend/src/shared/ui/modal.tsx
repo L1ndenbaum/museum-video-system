@@ -2,11 +2,13 @@ import { X } from "lucide-react";
 import { useDialogFocus } from "./use-dialog-focus";
 import type { ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
+import { cn } from "@/shared/lib/cn";
 
 export function Modal({
   open,
   title,
   description,
+  size = "md",
   onClose,
   children,
   footer,
@@ -14,6 +16,7 @@ export function Modal({
   open: boolean;
   title: string;
   description?: string;
+  size?: "md" | "lg";
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
@@ -31,7 +34,10 @@ export function Modal({
         <Dialog.Content
           {...focus}
           {...(!description ? { "aria-describedby": undefined } : {})}
-          className="fixed bottom-0 left-1/2 z-[60] max-h-[90dvh] w-full max-w-lg -translate-x-1/2 overflow-y-auto rounded-t border border-border bg-background shadow-xl outline-none sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:rounded"
+          className={cn(
+            "fixed bottom-0 left-1/2 z-[60] max-h-[90dvh] w-full -translate-x-1/2 overflow-y-auto rounded-t border border-border bg-background shadow-xl outline-none sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:rounded",
+            size === "lg" ? "max-w-3xl" : "max-w-lg",
+          )}
         >
           <header className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
             <div className="min-w-0">

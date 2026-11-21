@@ -13,13 +13,13 @@ export function ClipButton({
   return (
     <Button
       variant="outline"
-      size="sm"
-      className="mx-1 max-w-full gap-2 border-border align-middle text-primary"
+      size="xs"
+      className="mx-1 my-0.5 h-7 max-w-full gap-1.5 rounded border-primary/35 bg-primary/5 px-2 align-middle text-xs font-normal text-primary hover:border-primary/55 hover:bg-primary/10 hover:text-primary"
       onClick={() => onPlay(hit)}
     >
-      <Play aria-hidden="true" className="size-3.5" />
-      <span className="truncate">{hit.filename}</span>
-      <span className="shrink-0 tabular-nums">
+      <Play aria-hidden="true" className="size-3 fill-current" />
+      <span className="truncate font-medium">{hit.filename}</span>
+      <span className="shrink-0 font-label text-[11px] tabular-nums opacity-85">
         {timestamp(hit.start_ms)} – {timestamp(hit.end_ms)}
       </span>
     </Button>

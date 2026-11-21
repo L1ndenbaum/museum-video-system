@@ -1,16 +1,20 @@
 import {
-  PanelLeft,
-  Plus,
+  AlertCircle,
   ArrowUp,
   BookOpenText,
   Check,
   ChevronDown,
   CircleAlert,
   LoaderCircle,
+  PanelLeft,
+  Plus,
   RotateCcw,
   Search,
+  Sparkles,
   Square,
+  X,
 } from "lucide-react";
+import * as Dialog from "@radix-ui/react-dialog";
 import {
   lazy,
   Suspense,
@@ -20,14 +24,16 @@ import {
   useState,
   type ComponentProps,
 } from "react";
-import { Modal } from "@/shared/ui/primitives";
+import { useDialogFocus } from "@/shared/ui/use-dialog-focus";
+import { cn } from "@/shared/lib/cn";
 import { errorMessage } from "@/shared/lib/file";
-import { SessionList } from "./session-list";
+import { formatDuration } from "@/shared/lib/format";
 import type { ToolCallItem, Turn } from "@/shared/api/generated";
 import { Button } from "@/shared/ui/button";
 import { searchResults, type PlayableSegment } from "../model/search-results";
 import { useQuestions } from "../model/use-questions";
 import { ClipButton } from "./clip-button";
+import { SessionList } from "./session-list";
 
 const Markdown = lazy(() => import("./message-markdown"));
 
@@ -54,42 +60,92 @@ function SearchStep({
   const open = manual ?? expanded;
   const hits = useMemo(() => searchResults(item), [item]);
   const pending = running && item.status === "running";
-  const Icon = pending ? LoaderCircle : item.status === "completed" ? Check : CircleAlert;
+  const completed = item.status === "completed";
+  const Icon = pending ? LoaderCircle : completed ? Check : CircleAlert;
+  const queryText = typeof item.arguments.query === "string" ? item.arguments.query : "";
+
   return (
-    <div className="my-3 border-l border-border pl-4 text-xs text-muted-foreground">
+    <div className="my-3 rounded border border-border bg-muted/40 px-3.5 py-2.5 text-xs text-muted-foreground">
       <button
         type="button"
-        className="flex max-w-full items-center gap-2 hover:text-foreground"
+        className="flex w-full items-center gap-2 text-left transition-colors hover:text-foreground"
         aria-expanded={open}
         onClick={() => setManual(!open)}
       >
-        <Icon
+        <span
+          className={cn(
+            "flex h-5 w-5 shrink-0 items-center justify-center rounded",
+            pending
+              ? "bg-notice/15 text-notice"
+              : completed
+                ? "bg-primary/10 text-primary"
+                : "bg-muted text-muted-foreground",
+          )}
+        >
+          <Icon
+            aria-hidden="true"
+            className={pending ? "size-3 animate-spin motion-reduce:animate-none" : "size-3"}
+          />
+        </span>
+        <span className="font-medium text-foreground/90">
+          {pending
+            ? "正在检索馆藏片段"
+            : completed
+              ? hits === null
+                ? "检索已完成"
+                : `找到 ${hits.length} 个候选片段`
+              : "检索未完成"}
+        </span>
+        {queryText && !open && (
+          <span className="hidden min-w-0 flex-1 truncate text-muted-foreground sm:inline">
+            · {queryText}
+          </span>
+        )}
+        <ChevronDown
           aria-hidden="true"
-          className={pending ? "size-3.5 animate-spin motion-reduce:animate-none" : "size-3.5"}
+          className={cn("ml-auto size-3.5 shrink-0 transition-transform", open && "rotate-180")}
         />
-        {pending
-          ? "正在检索馆藏片段"
-          : item.status === "completed"
-            ? hits === null
-              ? "检索已完成"
-              : `找到 ${hits.length} 个候选片段`
-            : "检索未完成"}
-        <ChevronDown aria-hidden="true" className={open ? "size-3.5 rotate-180" : "size-3.5"} />
       </button>
       {open && (
-        <div className="mt-2 space-y-2">
-          <p className="mt-2 flex items-baseline gap-2 break-all">
-            <Search aria-hidden="true" className="size-3 shrink-0 self-center" />
-            {typeof item.arguments.query === "string" && item.arguments.query}
-          </p>
+        <div className="mt-2.5 space-y-2.5 border-t border-border/70 pt-2.5">
+          {queryText && (
+            <p className="flex items-baseline gap-2 break-all text-muted-foreground">
+              <Search aria-hidden="true" className="size-3 shrink-0 self-center text-primary" />
+              <span>{queryText}</span>
+            </p>
+          )}
           {hits && hits.length > 0 && (
             <ol aria-label="候选片段" className="space-y-2">
-              {hits.map((hit) => (
-                <li key={hit.source}>
-                  <ClipButton hit={hit} onPlay={onPlay} />
-                  {hit.summary && <p className="mt-1 line-clamp-2">{hit.summary}</p>}
-                </li>
-              ))}
+              {hits.map((hit) => {
+                const durationSec = Math.max(0, Math.round((hit.end_ms - hit.start_ms) / 1000));
+                return (
+                  <li
+                    key={hit.source}
+                    className="rounded border border-border/80 bg-background px-3 py-2"
+                  >
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="-ml-1">
+                        <ClipButton hit={hit} onPlay={onPlay} />
+                      </span>
+                      {hit.category && (
+                        <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                          {hit.category}
+                        </span>
+                      )}
+                      {durationSec > 0 && (
+                        <span className="font-label text-[11px] text-muted-foreground">
+                          {formatDuration(durationSec)}
+                        </span>
+                      )}
+                    </div>
+                    {hit.summary && (
+                      <p className="mt-1 line-clamp-2 leading-relaxed text-muted-foreground">
+                        {hit.summary}
+                      </p>
+                    )}
+                  </li>
+                );
+              })}
             </ol>
           )}
         </div>
@@ -102,12 +158,19 @@ function ModelReasoning({ text, streaming }: { text: string; streaming: boolean 
   const [open, setOpen] = useState(false);
   return (
     <details
-      className="my-3 border-l border-border pl-4 text-xs text-muted-foreground"
+      className="my-3 rounded border border-border/80 bg-muted/30 px-3.5 py-2 text-xs text-muted-foreground"
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
-      <summary className="cursor-pointer">{streaming ? "正在思考" : "模型思考"}</summary>
+      <summary className="flex cursor-pointer list-none items-center gap-2 font-medium text-muted-foreground transition-colors hover:text-foreground">
+        <Sparkles aria-hidden="true" className="size-3.5 text-notice" />
+        <span>{streaming ? "正在思考" : "模型思考"}</span>
+        <ChevronDown
+          aria-hidden="true"
+          className={cn("ml-auto size-3.5 transition-transform", open && "rotate-180")}
+        />
+      </summary>
       {open && (
-        <div className="mt-2 leading-relaxed">
+        <div className="mt-2 border-t border-border/70 pt-2 leading-relaxed">
           <MessageMarkdown text={text} streaming={streaming} />
         </div>
       )}
@@ -133,7 +196,7 @@ function AnswerTurn({
     <article className="space-y-3 border-b border-border py-6 first:pt-2 last:border-0">
       <div
         aria-label="我的提问"
-        className="ml-auto w-fit max-w-[88%] whitespace-pre-wrap break-words rounded-2xl rounded-br-sm bg-muted px-4 py-2.5 text-sm leading-relaxed"
+        className="ml-auto w-fit max-w-[88%] whitespace-pre-wrap break-words rounded border border-border/80 bg-muted/80 px-4 py-2.5 text-sm leading-relaxed text-foreground"
       >
         {question}
       </div>
@@ -164,9 +227,11 @@ function AnswerTurn({
             );
           if (item.status === "draft" && (!running || !item.text)) return null;
           return (
-            <div key={item.id} className="min-w-0 max-w-prose space-y-4 text-sm leading-7">
+            <div key={item.id} className="min-w-0 max-w-prose space-y-3 text-sm leading-7">
               <div className="flex items-center gap-2 text-xs font-medium text-primary">
-                <BookOpenText aria-hidden="true" className="size-4" />
+                <span className="flex h-5 w-5 items-center justify-center rounded bg-primary/10 text-primary">
+                  <BookOpenText aria-hidden="true" className="size-3.5" />
+                </span>
                 {item.status === "draft" ? "正在整理回答" : "馆藏回答"}
               </div>
               {item.status === "draft" ? (
@@ -174,7 +239,7 @@ function AnswerTurn({
               ) : item.text ? (
                 <MessageMarkdown text={item.text} playback={{ items: turn.items, onPlay }} />
               ) : (
-                <p className="text-sm text-muted-foreground">
+                <p className="rounded border border-dashed border-border bg-muted/30 px-3.5 py-2.5 text-sm text-muted-foreground">
                   现有视频片段不足以回答这个问题。可以换一个画面、展品或讲解细节再问。
                 </p>
               )}
@@ -182,13 +247,29 @@ function AnswerTurn({
           );
         })}
       {running && turn.items.length === 1 && (
-        <output className="text-xs text-muted-foreground">正在准备回答…</output>
+        <output className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+          <LoaderCircle
+            aria-hidden="true"
+            className="size-3.5 animate-spin text-primary motion-reduce:animate-none"
+          />
+          正在准备回答…
+        </output>
       )}
-      {turn.status === "stopped" && <p className="text-sm text-muted-foreground">已停止回答</p>}
+      {turn.status === "stopped" && (
+        <p className="inline-flex items-center gap-1.5 rounded bg-muted px-2.5 py-1 text-xs text-muted-foreground">
+          已停止回答
+        </p>
+      )}
       {turn.error && (
-        <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
-          <span>{turn.error.message}</span>
-          <Button size="sm" variant="ghost" disabled={busy} onClick={() => retry(question)}>
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded border border-primary/35 bg-primary/10 px-3.5 py-2.5 text-sm text-primary"
+        >
+          <span className="flex items-center gap-1.5">
+            <AlertCircle aria-hidden="true" className="size-4 shrink-0" />
+            {turn.error.message}
+          </span>
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => retry(question)}>
             <RotateCcw aria-hidden="true" />
             重新提问
           </Button>
@@ -224,35 +305,41 @@ function QuestionComposer({
         setQuestion("");
       }}
     >
-      <textarea
-        aria-label="馆藏问题"
-        enterKeyHint="send"
-        placeholder="关于馆藏视频，你想了解什么？"
-        maxLength={500}
-        rows={2}
-        className="block w-full resize-y rounded-md border border-border bg-background px-3 py-2 text-sm placeholder:text-muted-foreground"
-        value={question}
-        onChange={(e) => setQuestion(e.target.value)}
-        onKeyDown={(event) => {
-          if (event.key !== "Enter" || event.shiftKey) return;
-          // 部分输入法确认候选词时仅通过 keyCode 229 标记组合输入。
-          if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
-          event.preventDefault();
-          if (!event.repeat) event.currentTarget.form?.requestSubmit();
-        }}
-      />
-      <div className="mt-2 flex justify-end">
-        {running ? (
-          <Button type="button" variant="outline" disabled={!canStop} onClick={stop}>
-            <Square aria-hidden="true" />
-            停止回答
-          </Button>
-        ) : (
-          <Button type="submit" disabled={disabled || !question.trim()}>
-            <ArrowUp aria-hidden="true" />
-            提问
-          </Button>
-        )}
+      <div className="rounded border border-border bg-background transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15">
+        <textarea
+          aria-label="馆藏问题"
+          enterKeyHint="send"
+          placeholder="关于馆藏视频，你想了解什么？"
+          maxLength={500}
+          rows={2}
+          className="block w-full resize-none bg-transparent px-3.5 pt-2.5 pb-1 text-sm text-foreground outline-none placeholder:text-muted-foreground"
+          value={question}
+          onChange={(e) => setQuestion(e.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter" || event.shiftKey) return;
+            // 部分输入法确认候选词时仅通过 keyCode 229 标记组合输入。
+            if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+            event.preventDefault();
+            if (!event.repeat) event.currentTarget.form?.requestSubmit();
+          }}
+        />
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+          <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
+            <span className="hidden sm:inline">Enter 发送 · Shift+Enter 换行</span>
+            <span className="font-label tabular-nums">{question.length} / 500</span>
+          </div>
+          {running ? (
+            <Button type="button" size="sm" variant="outline" disabled={!canStop} onClick={stop}>
+              <Square aria-hidden="true" className="size-3.5" />
+              停止回答
+            </Button>
+          ) : (
+            <Button type="submit" size="sm" disabled={disabled || !question.trim()}>
+              <ArrowUp aria-hidden="true" className="size-4" />
+              提问
+            </Button>
+          )}
+        </div>
       </div>
     </form>
   );
@@ -260,9 +347,13 @@ function QuestionComposer({
 
 export function QuestionPanel({ onPlay }: { onPlay: (hit: PlayableSegment) => void }) {
   const state = useQuestions();
+  const focus = useDialogFocus();
   const { entries, ask, stop, running, history, sessionId, initialQuestion } = state;
   const [showHistory, setShowHistory] = useState(true);
   const [mobileHistory, setMobileHistory] = useState(false);
+
+  const sessionCount = state.sessions.data?.pages.reduce((sum, page) => sum + page.items.length, 0);
+
   const listContent = (
     <SessionList
       sessions={state.sessions}
@@ -274,20 +365,36 @@ export function QuestionPanel({ onPlay }: { onPlay: (hit: PlayableSegment) => vo
       }}
     />
   );
+
   const list = useRef<HTMLElement>(null);
   const follow = useRef(true);
   useLayoutEffect(() => {
     if (follow.current && list.current) list.current.scrollTop = list.current.scrollHeight;
   }, [entries]);
+
   function submit(text: string) {
     follow.current = true;
     void ask(text);
   }
+
   return (
-    <div>
-      <header className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-heading text-2xl text-foreground">馆藏问答</h1>
-        <div className="flex items-center gap-2">
+    <div className="space-y-4">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <span aria-hidden="true" className="h-2 w-2 shrink-0 bg-primary" />
+            <p className="font-label text-xs uppercase tracking-[0.3em] text-muted-foreground">
+              Collection QA
+            </p>
+          </div>
+          <h1 className="mt-1.5 font-heading text-2xl text-foreground md:text-[1.7rem]">
+            馆藏问答
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            面向已分析入库的馆藏视频提问，按需检索片段并支持引用定位播放。
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             size="sm"
             variant="outline"
@@ -313,26 +420,61 @@ export function QuestionPanel({ onPlay }: { onPlay: (hit: PlayableSegment) => vo
           </Button>
         </div>
       </header>
-      {mobileHistory && (
-        <Modal open title="会话历史" onClose={() => setMobileHistory(false)}>
-          {listContent}
-        </Modal>
-      )}
+
+      <Dialog.Root open={mobileHistory} onOpenChange={setMobileHistory}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-inverse/45 backdrop-blur-[1px]" />
+          <Dialog.Content
+            {...focus}
+            aria-describedby={undefined}
+            className="fixed inset-y-0 right-0 z-50 flex h-full w-full max-w-xs flex-col border-l border-border bg-background shadow-2xl outline-none"
+          >
+            <header className="flex items-center justify-between gap-2 border-b border-border px-4 py-3.5">
+              <Dialog.Title className="font-heading text-base text-foreground">
+                会话历史
+              </Dialog.Title>
+              <button
+                type="button"
+                aria-label="关闭会话历史"
+                onClick={() => setMobileHistory(false)}
+                className="flex h-8 w-8 items-center justify-center rounded border border-border text-muted-foreground hover:text-primary"
+              >
+                <X aria-hidden="true" className="size-4" />
+              </button>
+            </header>
+            <div className="flex-1 overflow-y-auto p-3 scrollbar-thin">{listContent}</div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+
       {state.error && (
-        <p role="alert" className="py-2 text-sm">
-          {state.error}
-        </p>
+        <div
+          role="alert"
+          className="flex items-center gap-2 rounded border border-primary/35 bg-primary/10 px-4 py-2.5 text-sm text-primary"
+        >
+          <AlertCircle aria-hidden="true" className="size-4 shrink-0" />
+          <span>{state.error}</span>
+        </div>
       )}
-      <div className="flex items-start gap-3">
+
+      <div className="flex items-start gap-4">
         {showHistory && (
-          <aside className="sticky top-20 hidden max-h-[75dvh] w-52 shrink-0 overflow-y-auto rounded border border-border bg-background p-3 md:block">
-            <h2 className="mb-3 text-sm font-medium">会话历史</h2>
-            {listContent}
+          <aside className="sticky top-20 hidden max-h-[calc(100dvh-10rem)] w-60 shrink-0 flex-col overflow-hidden rounded border border-border bg-background md:flex">
+            <div className="flex items-center justify-between border-b border-border px-3.5 py-2.5">
+              <h2 className="font-heading text-sm text-foreground">会话历史</h2>
+              {sessionCount !== undefined && (
+                <span className="font-label text-[11px] text-muted-foreground">
+                  {sessionCount} 条
+                </span>
+              )}
+            </div>
+            <div className="flex-1 overflow-y-auto p-2.5 scrollbar-thin">{listContent}</div>
           </aside>
         )}
+
         <section
           aria-label="馆藏问答"
-          className="flex min-h-80 min-w-0 flex-1 flex-col rounded border border-border bg-background"
+          className="flex min-h-80 min-w-0 flex-1 flex-col overflow-hidden rounded border border-border bg-background"
         >
           <section
             ref={list}
@@ -341,36 +483,54 @@ export function QuestionPanel({ onPlay }: { onPlay: (hit: PlayableSegment) => vo
               const el = event.currentTarget;
               follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
             }}
-            className="h-[max(20rem,calc(100dvh-18rem))] min-h-52 overflow-y-auto overscroll-contain px-3 py-4 sm:px-4"
+            className="h-[max(20rem,calc(100dvh-20rem))] min-h-56 overflow-y-auto overscroll-contain px-4 py-4 scrollbar-thin sm:px-6"
           >
             {sessionId && history.isPending && !entries.length && (
-              <output>正在读取问答记录…</output>
+              <output className="flex items-center justify-center gap-2 py-12 text-xs text-muted-foreground">
+                <LoaderCircle
+                  aria-hidden="true"
+                  className="size-4 animate-spin motion-reduce:animate-none"
+                />
+                正在读取问答记录…
+              </output>
             )}
             {sessionId && history.isError && (
-              <p role="alert">
-                {errorMessage(history.error)}{" "}
-                <button onClick={() => void history.refetch()}>重试</button>
-              </p>
+              <div
+                role="alert"
+                className="flex flex-wrap items-center justify-between gap-2 rounded border border-primary/35 bg-primary/10 px-3.5 py-2.5 text-sm text-primary"
+              >
+                <span className="flex items-center gap-1.5">
+                  <AlertCircle aria-hidden="true" className="size-4 shrink-0" />
+                  {errorMessage(history.error)}
+                </span>
+                <Button size="xs" variant="outline" onClick={() => void history.refetch()}>
+                  重试
+                </Button>
+              </div>
             )}
             {history.hasNextPage && (
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={history.isFetchingNextPage}
-                onClick={() => {
-                  follow.current = false;
-                  void history.fetchNextPage();
-                }}
-              >
-                查看更早的提问
-              </Button>
+              <div className="mb-3 flex justify-center">
+                <Button
+                  size="xs"
+                  variant="outline"
+                  disabled={history.isFetchingNextPage}
+                  onClick={() => {
+                    follow.current = false;
+                    void history.fetchNextPage();
+                  }}
+                >
+                  {history.isFetchingNextPage ? "正在读取…" : "查看更早的提问"}
+                </Button>
+              </div>
             )}
             {entries.length === 0 && (!sessionId || history.isSuccess) && (
-              <div className="py-6 sm:py-9">
-                <BookOpenText aria-hidden="true" className="mb-4 size-6 text-primary" />
-                <h2 className="text-xl">向馆藏提问</h2>
-                <p className="mt-2 max-w-prose text-sm text-muted-foreground">
-                  可以直接提问，也可以请助手查找馆藏片段。回答附有引用时，点击即可播放。
+              <div className="mx-auto flex max-w-md flex-col items-center justify-center py-12 text-center sm:py-16">
+                <span className="flex h-11 w-11 items-center justify-center rounded border border-border bg-muted text-primary">
+                  <BookOpenText aria-hidden="true" className="size-5" />
+                </span>
+                <h2 className="mt-4 font-heading text-lg text-foreground">向馆藏提问</h2>
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                  可以直接提问，也可以请助手查找馆藏片段。回答附有引用时，点击即可在弹窗中定位播放。
                 </p>
               </div>
             )}
