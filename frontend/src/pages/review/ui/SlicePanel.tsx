@@ -1,12 +1,14 @@
 import type { KnowledgePoint, KnowledgeTopic } from "@/entities/knowledge";
 import type { Slice } from "@/features/catalog-workspace";
 import { ghostButton } from "@/shared/ui/primitives";
-import { timeToSeconds } from "@/shared/lib/format";
+import { cn } from "@/shared/lib/cn";
+import { formatDuration, timeToSeconds } from "@/shared/lib/format";
 
 type SlicePanelProps = {
   slices: Slice[];
   points: KnowledgePoint[];
   topics: KnowledgeTopic[];
+  currentSeconds: number;
   onSeek: (seconds: number) => void;
   onDelete: (id: string) => void;
   onOpenTranscript: () => void;
@@ -16,13 +18,14 @@ export default function SlicePanel({
   slices,
   points,
   topics,
+  currentSeconds,
   onSeek,
   onDelete,
   onOpenTranscript,
 }: SlicePanelProps) {
   if (slices.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border px-6 py-14 text-center">
+      <div className="flex flex-col items-center justify-center rounded border border-dashed border-border px-6 py-14 text-center">
         <span className="flex h-12 w-12 items-center justify-center rounded bg-muted text-muted-foreground">
           <i aria-hidden="true" className="ri-scissors-cut-line text-xl leading-none" />
         </span>
@@ -32,7 +35,7 @@ export default function SlicePanel({
         </p>
         <button type="button" onClick={onOpenTranscript} className={`${ghostButton} mt-4`}>
           <i aria-hidden="true" className="ri-file-text-line text-base leading-none" />
-          打开逐字稿
+          从逐字稿选取片段
         </button>
       </div>
     );
@@ -43,25 +46,46 @@ export default function SlicePanel({
       {slices.map((slice) => {
         const point = points.find((item) => item.id === slice.pointId);
         const topic = point ? topics.find((item) => item.id === point.topicId) : undefined;
+        const startSec = timeToSeconds(slice.startTime);
+        const endSec = timeToSeconds(slice.endTime);
+        const clipDuration = Math.max(0, endSec - startSec);
+        const isPlaying = currentSeconds >= startSec && currentSeconds <= endSec && endSec > 0;
         return (
-          <li key={slice.id} className="flex flex-wrap items-start gap-3 py-3 first:pt-0 last:pb-0">
+          <li
+            key={slice.id}
+            className={cn(
+              "flex flex-wrap items-start gap-3 py-3 first:pt-0 last:pb-0 transition-colors",
+              isPlaying ? "rounded bg-primary/5 px-2 -mx-2" : "",
+            )}
+          >
             <button
               type="button"
-              onClick={() => onSeek(timeToSeconds(slice.startTime))}
+              onClick={() => onSeek(startSec)}
               aria-label={`播放 ${slice.title}`}
-              className="mt-0.5 flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border bg-muted text-primary transition-colors hover:border-primary/35 hover:bg-primary/10"
+              className={cn(
+                "mt-0.5 flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded border transition-colors",
+                isPlaying
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border bg-muted text-primary hover:border-primary/40 hover:bg-primary/10",
+              )}
             >
               <i aria-hidden="true" className="ri-play-fill text-sm leading-none" />
             </button>
             <div className="min-w-0 flex-1">
-              <p className="text-[0.83rem] leading-snug text-foreground">{slice.title}</p>
+              <p className="text-[0.84rem] leading-snug text-foreground">{slice.title}</p>
               <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 font-label text-[11px] text-muted-foreground">
-                <span>
+                <span className={isPlaying ? "text-primary" : undefined}>
                   {slice.startTime} – {slice.endTime}
                 </span>
-                <span className="text-muted-foreground">·</span>
+                {clipDuration > 0 ? (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span>时长 {formatDuration(clipDuration)}</span>
+                  </>
+                ) : null}
+                <span aria-hidden="true">·</span>
                 <span>{slice.id}</span>
-                <span className="text-muted-foreground">·</span>
+                <span aria-hidden="true">·</span>
                 <span>{slice.createdBy}</span>
               </p>
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -77,7 +101,8 @@ export default function SlicePanel({
               type="button"
               onClick={() => onDelete(slice.id)}
               aria-label={`删除切片 ${slice.title}`}
-              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-border text-muted-foreground transition-colors hover:border-border hover:text-muted-foreground"
+              title="删除切片"
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded border border-border text-muted-foreground transition-colors hover:border-primary/45 hover:bg-primary/5 hover:text-primary"
             >
               <i aria-hidden="true" className="ri-delete-bin-6-line text-sm leading-none" />
             </button>

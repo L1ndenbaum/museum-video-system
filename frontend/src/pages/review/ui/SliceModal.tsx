@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
+import { ChevronDown } from "lucide-react";
 import type { KnowledgeDomain, KnowledgePoint, KnowledgeTopic } from "@/entities/knowledge";
 import {
   Field,
@@ -8,6 +9,8 @@ import {
   primaryButton,
   selectClass,
 } from "@/shared/ui/primitives";
+import { cn } from "@/shared/lib/cn";
+import { formatDuration, timeToSeconds } from "@/shared/lib/format";
 
 type SliceModalProps = {
   open: boolean;
@@ -43,8 +46,13 @@ function SliceModalForm({
 
   const topicPoints = points.filter((point) => point.topicId === topicId);
   const activePoint = points.find((point) => point.id === pointId);
+  const clipDuration =
+    range.start && range.end
+      ? Math.max(0, timeToSeconds(range.end) - timeToSeconds(range.start))
+      : 0;
 
-  const handleSubmit = () => {
+  const handleSubmit = (event?: FormEvent<HTMLFormElement>) => {
+    event?.preventDefault();
     if (!title.trim()) {
       setError("请给这条切片起一个标题");
       return;
@@ -67,14 +75,14 @@ function SliceModalForm({
           <button type="button" onClick={onClose} className={ghostButton}>
             取消
           </button>
-          <button type="button" onClick={handleSubmit} className={primaryButton}>
+          <button type="submit" form="slice-create-form" className={primaryButton}>
             生成切片
           </button>
         </>
       }
     >
-      <div className="space-y-3.5">
-        <div className="grid grid-cols-2 gap-2 rounded-lg bg-muted px-3 py-2.5">
+      <form id="slice-create-form" onSubmit={handleSubmit} className="space-y-3.5">
+        <div className="grid grid-cols-3 gap-2 rounded border border-border/70 bg-muted px-3 py-2.5">
           <div>
             <p className="text-[11px] text-muted-foreground">起始时间</p>
             <p className="mt-0.5 font-label text-sm text-foreground">{range.start || "—"}</p>
@@ -83,13 +91,22 @@ function SliceModalForm({
             <p className="text-[11px] text-muted-foreground">结束时间</p>
             <p className="mt-0.5 font-label text-sm text-foreground">{range.end || "—"}</p>
           </div>
+          <div>
+            <p className="text-[11px] text-muted-foreground">片段时长</p>
+            <p className="mt-0.5 font-label text-sm text-foreground">
+              {clipDuration > 0 ? formatDuration(clipDuration) : "单段定位"}
+            </p>
+          </div>
         </div>
 
         <Field label="切片标题">
           <input
             type="text"
             value={title}
-            onChange={(event) => setTitle(event.target.value)}
+            onChange={(event) => {
+              setError("");
+              setTitle(event.target.value);
+            }}
             maxLength={40}
             placeholder="例如：爵和斝到底怎么区分"
             className={inputClass}
@@ -97,28 +114,35 @@ function SliceModalForm({
         </Field>
 
         <Field label="挂载到知识单元">
-          <select
-            value={topicId}
-            onChange={(event) => {
-              const next = event.target.value;
-              setTopicId(next);
-              const first = points.find((point) => point.topicId === next);
-              setPointId(first ? first.id : "");
-            }}
-            className={selectClass}
-          >
-            {domains.map((domain) => (
-              <optgroup key={domain.id} label={domain.name}>
-                {topics
-                  .filter((topic) => topic.domainId === domain.id)
-                  .map((topic) => (
-                    <option key={topic.id} value={topic.id}>
-                      {topic.name}
-                    </option>
-                  ))}
-              </optgroup>
-            ))}
-          </select>
+          <div className="relative">
+            <select
+              value={topicId}
+              onChange={(event) => {
+                const next = event.target.value;
+                setError("");
+                setTopicId(next);
+                const first = points.find((point) => point.topicId === next);
+                setPointId(first ? first.id : "");
+              }}
+              className={cn(selectClass, "appearance-none pr-9")}
+            >
+              {domains.map((domain) => (
+                <optgroup key={domain.id} label={domain.name}>
+                  {topics
+                    .filter((topic) => topic.domainId === domain.id)
+                    .map((topic) => (
+                      <option key={topic.id} value={topic.id}>
+                        {topic.name}
+                      </option>
+                    ))}
+                </optgroup>
+              ))}
+            </select>
+            <ChevronDown
+              aria-hidden="true"
+              className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            />
+          </div>
         </Field>
 
         <Field
@@ -129,22 +153,31 @@ function SliceModalForm({
               : undefined
           }
         >
-          <select
-            value={pointId}
-            onChange={(event) => setPointId(event.target.value)}
-            className={selectClass}
-          >
-            {topicPoints.length === 0 ? <option value="">该单元下暂无知识点</option> : null}
-            {topicPoints.map((point) => (
-              <option key={point.id} value={point.id}>
-                {point.name}
-              </option>
-            ))}
-          </select>
+          <div className="relative">
+            <select
+              value={pointId}
+              onChange={(event) => {
+                setError("");
+                setPointId(event.target.value);
+              }}
+              className={cn(selectClass, "appearance-none pr-9")}
+            >
+              {topicPoints.length === 0 ? <option value="">该单元下暂无知识点</option> : null}
+              {topicPoints.map((point) => (
+                <option key={point.id} value={point.id}>
+                  {point.name}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              aria-hidden="true"
+              className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            />
+          </div>
         </Field>
 
         {activePoint ? (
-          <div className="rounded-lg border border-border bg-muted/70 px-3 py-2.5">
+          <div className="rounded border border-border bg-muted/60 px-3 py-2.5">
             <p className="text-[11px] text-muted-foreground">
               该知识点当前已有 {activePoint.refs.length} 段影像证据，新切片会作为补充加入。
             </p>
@@ -155,11 +188,15 @@ function SliceModalForm({
         ) : null}
 
         {error ? (
-          <p className="rounded-lg border border-border bg-muted px-3 py-2 text-xs text-muted-foreground">
+          <p
+            role="alert"
+            className="flex items-center gap-1.5 rounded border border-primary/35 bg-primary/10 px-3 py-2 text-xs text-primary"
+          >
+            <i aria-hidden="true" className="ri-error-warning-line text-sm leading-none" />
             {error}
           </p>
         ) : null}
-      </div>
+      </form>
     </Modal>
   );
 }
