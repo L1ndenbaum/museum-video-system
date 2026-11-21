@@ -73,7 +73,7 @@ function RowActions({
       <Link
         to={`/workbench/review?video=${video.id}`}
         aria-label={`编目 ${video.title}`}
-        className={`${ghostButton} h-8 px-2.5 py-0 text-xs hover:border-primary/40 hover:bg-primary/5 hover:text-primary`}
+        className={`${ghostButton} h-8 px-2 py-0 text-xs hover:border-primary/40 hover:bg-primary/5 hover:text-primary`}
       >
         <i aria-hidden="true" className="ri-quill-pen-line text-sm leading-none" />
         编目
@@ -284,7 +284,7 @@ export default function Assets() {
         bodyClassName="p-0 md:p-0"
       >
         <div className="space-y-3 border-b border-border px-4 py-3 md:px-5">
-          <fieldset className="flex min-w-0 gap-1 overflow-x-auto scrollbar-thin">
+          <fieldset className="flex flex-wrap gap-1">
             <legend className="sr-only">按状态筛选</legend>
             {(["all", ...statusOrder] as const).map((value) => {
               const active = status === value;
@@ -325,7 +325,7 @@ export default function Assets() {
                 type="search"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="搜索标题、编号、系列、主讲人或标签"
+                placeholder="搜索标题、系列、主讲人或标签"
                 aria-label="搜索素材"
                 className={`${inputClass} pl-9`}
               />
@@ -409,9 +409,14 @@ export default function Assets() {
                         >
                           {video.title}
                         </Link>
-                        <p className="mt-1 truncate font-label text-[11px] text-muted-foreground">
-                          {seriesItem?.name ?? "未归入系列"} · 第 {video.episode} 讲 ·{" "}
-                          {formatDuration(video.duration)}
+                        <p className="mt-1 flex items-center gap-1.5 font-label text-[11px] text-muted-foreground">
+                          <span className="min-w-0 truncate">
+                            {seriesItem?.name ?? "未归入系列"}
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span className="shrink-0">第 {video.episode} 讲</span>
+                          <span aria-hidden="true">·</span>
+                          <span className="shrink-0">{formatDuration(video.duration)}</span>
                         </p>
                         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                           <StatusPill status={video.status} />
@@ -436,15 +441,15 @@ export default function Assets() {
               <table className="w-full text-left">
                 <thead>
                   <tr className="border-b border-border bg-muted/40 text-[12px] text-muted-foreground">
-                    <th className="px-4 py-2.5 font-normal md:px-5">素材</th>
-                    <th className="hidden px-3 py-2.5 font-normal xl:table-cell">所属系列</th>
-                    <th className="whitespace-nowrap px-3 py-2.5 font-normal">编目进度</th>
-                    <th className="px-3 py-2.5 font-normal">状态</th>
-                    <th className="px-3 py-2.5 font-normal">权限</th>
-                    <th className="hidden px-3 py-2.5 font-normal xl:table-cell">更新时间</th>
-                    <th className="px-4 py-2.5 text-right font-normal md:px-5">
-                      <span className="sr-only">操作</span>
+                    <th className="px-4 py-2.5 font-normal">素材</th>
+                    <th className="hidden px-2.5 py-2.5 font-normal xl:table-cell">所属系列</th>
+                    <th className="whitespace-nowrap px-2.5 py-2.5 font-normal">编目进度</th>
+                    <th className="whitespace-nowrap px-2.5 py-2.5 font-normal">状态</th>
+                    <th className="whitespace-nowrap px-2.5 py-2.5 font-normal">权限</th>
+                    <th className="hidden whitespace-nowrap px-2.5 py-2.5 font-normal xl:table-cell">
+                      更新时间
                     </th>
+                    <th className="whitespace-nowrap px-4 py-2.5 text-right font-normal">操作</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -455,9 +460,9 @@ export default function Assets() {
                         key={video.id}
                         className="border-b border-border transition-colors last:border-0 hover:bg-muted/60"
                       >
-                        <td aria-label={video.title} className="px-4 py-3 md:px-5">
+                        <td aria-label={video.title} className="px-4 py-3">
                           <div className="flex items-center gap-3">
-                            <div className="h-10 w-16 shrink-0 overflow-hidden rounded bg-muted">
+                            <div className="h-10 w-16 shrink-0 overflow-hidden rounded border border-border/60 bg-muted">
                               <img
                                 src={video.cover}
                                 alt=""
@@ -468,7 +473,7 @@ export default function Assets() {
                               <Link
                                 to={`/workbench/review?video=${video.id}`}
                                 title={video.title}
-                                className="block max-w-[18rem] truncate text-sm text-foreground transition-colors hover:text-primary 2xl:max-w-[24rem]"
+                                className="block max-w-[14.5rem] truncate text-sm text-foreground transition-colors hover:text-primary 2xl:max-w-[22rem]"
                               >
                                 {video.title}
                               </Link>
@@ -477,39 +482,39 @@ export default function Assets() {
                                 <span aria-hidden="true">·</span>
                                 <span>{formatDuration(video.duration)}</span>
                                 <span aria-hidden="true">·</span>
-                                <span className="max-w-[7rem] truncate">{video.lecturer}</span>
+                                <span className="max-w-[6rem] truncate">{video.lecturer}</span>
                                 {/* 系列列在 xl 以下隐藏，改在副标题里补出系列名。 */}
                                 <span aria-hidden="true" className="xl:hidden">
                                   ·
                                 </span>
-                                <span className="max-w-[8rem] truncate xl:hidden">
+                                <span className="max-w-[7.5rem] truncate xl:hidden">
                                   {seriesItem?.name ?? "未归入系列"}
                                 </span>
                               </p>
                             </div>
                           </div>
                         </td>
-                        <td className="hidden px-3 py-3 xl:table-cell">
-                          <p className="max-w-[10rem] truncate text-xs text-foreground">
+                        <td className="hidden px-2.5 py-3 xl:table-cell">
+                          <p className="max-w-[8.5rem] truncate text-xs text-foreground">
                             {seriesItem?.name ?? "未归入系列"}
                           </p>
                           <p className="mt-0.5 whitespace-nowrap font-label text-[11px] text-muted-foreground">
                             第 {video.episode} 讲 · {seriesItem?.dept ?? "—"}
                           </p>
                         </td>
-                        <td className="px-3 py-3">
+                        <td className="px-2.5 py-3">
                           <CatalogProgress video={video} sliceCount={sliceCountOf(video.id)} />
                         </td>
-                        <td className="px-3 py-3">
+                        <td className="px-2.5 py-3">
                           <StatusPill status={video.status} />
                         </td>
-                        <td className="px-3 py-3">
+                        <td className="px-2.5 py-3">
                           <TierPill tier={video.tier} />
                         </td>
-                        <td className="hidden whitespace-nowrap px-3 py-3 font-label text-[12px] text-muted-foreground xl:table-cell">
+                        <td className="hidden whitespace-nowrap px-2.5 py-3 font-label text-[11.5px] text-muted-foreground xl:table-cell">
                           {video.updatedAt}
                         </td>
-                        <td className="px-4 py-3 md:px-5">
+                        <td className="px-4 py-3">
                           <RowActions
                             video={video}
                             onEdit={() => openEdit(video)}

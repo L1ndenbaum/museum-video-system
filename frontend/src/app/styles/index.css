@@ -169,6 +169,10 @@ h6 {
   a {
     cursor: pointer;
   }
+  select.appearance-none {
+    -webkit-appearance: none;
+    appearance: none;
+  }
   :focus-visible {
     outline: 2px solid var(--primary);
     outline-offset: 3px;
