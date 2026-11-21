@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
+import { ChevronDown } from "lucide-react";
 import type { AssetTier, Video } from "@/features/catalog-workspace";
 import { useWorkspace } from "@/features/catalog-workspace";
 import type { NewVideoInput } from "@/features/catalog-workspace";
@@ -10,6 +11,7 @@ import {
   primaryButton,
   selectClass,
 } from "@/shared/ui/primitives";
+import { cn } from "@/shared/lib/cn";
 import { tierMeta } from "@/entities/video";
 
 type VideoFormModalProps = {
@@ -19,8 +21,23 @@ type VideoFormModalProps = {
   onSubmit: (values: NewVideoInput, editingId?: string) => void;
 };
 
+function parseTags(raw: string) {
+  return raw
+    .split(/[、,，\s]+/)
+    .map((tag) => tag.trim())
+    .filter(Boolean);
+}
+
 function VideoFormModalForm({ open, editing, onClose, onSubmit }: VideoFormModalProps) {
-  const { series, tagDimensions } = useWorkspace();
+  const { videos, series, tagDimensions } = useWorkspace();
+  const nextEpisodeOf = (seriesId: string) => {
+    const maxEpisode = videos
+      .filter((item) => item.seriesId === seriesId)
+      .reduce((max, item) => Math.max(max, item.episode), 0);
+    return String(maxEpisode + 1);
+  };
+  const initialSeriesId = series[0]?.id ?? "";
+
   const [form, setForm] = useState(
     editing
       ? {
@@ -37,8 +54,8 @@ function VideoFormModalForm({ open, editing, onClose, onSubmit }: VideoFormModal
           title: "",
           minutes: "",
           tier: "public" as AssetTier,
-          seriesId: series[0]?.id ?? "",
-          episode: "1",
+          seriesId: initialSeriesId,
+          episode: nextEpisodeOf(initialSeriesId),
           lecturer: series[0]?.lecturer ?? "",
           owner: "宣教部 · 陆知微",
           tags: "",
@@ -47,18 +64,29 @@ function VideoFormModalForm({ open, editing, onClose, onSubmit }: VideoFormModal
   const [error, setError] = useState("");
 
   const activeSeries = series.find((item) => item.id === form.seriesId);
-  const tagSuggestions = tagDimensions.flatMap((dimension) => dimension.values).slice(0, 8);
+  // 跨维度各取一个高频词作为快捷选项，避免同一维度堆砌折行。
+  const tagSuggestions = tagDimensions
+    .slice(0, 6)
+    .map((dimension) => dimension.values[2] ?? dimension.values[0])
+    .filter((value): value is string => Boolean(value));
+  const selectedTags = new Set(parseTags(form.tags));
 
-  const appendTag = (value: string) => {
-    const current = form.tags
-      .split(/[、,，\s]+/)
-      .map((tag) => tag.trim())
-      .filter(Boolean);
-    if (current.includes(value)) return;
-    setForm((prev) => ({ ...prev, tags: [...current, value].join("、") }));
+  const updateField = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => {
+    setError("");
+    setForm((prev) => ({ ...prev, [key]: value }));
   };
 
-  const handleSubmit = () => {
+  const toggleTag = (value: string) => {
+    setError("");
+    const current = parseTags(form.tags);
+    const next = current.includes(value)
+      ? current.filter((tag) => tag !== value)
+      : [...current, value];
+    setForm((prev) => ({ ...prev, tags: next.join("、") }));
+  };
+
+  const handleSubmit = (event?: FormEvent<HTMLFormElement>) => {
+    event?.preventDefault();
     const title = form.title.trim();
     const minutes = Number(form.minutes);
     if (!title) {
@@ -74,10 +102,7 @@ function VideoFormModalForm({ open, editing, onClose, onSubmit }: VideoFormModal
       setError("请填写正确的集数");
       return;
     }
-    const tags = form.tags
-      .split(/[、,，\s]+/)
-      .map((tag) => tag.trim())
-      .filter(Boolean);
+    const tags = parseTags(form.tags);
     onSubmit(
       {
         title,
@@ -109,18 +134,18 @@ function VideoFormModalForm({ open, editing, onClose, onSubmit }: VideoFormModal
           <button type="button" onClick={onClose} className={ghostButton}>
             取消
           </button>
-          <button type="button" onClick={handleSubmit} className={primaryButton}>
+          <button type="submit" form="video-asset-form" className={primaryButton}>
             {editing ? "保存修改" : "确认入库"}
           </button>
         </>
       }
     >
-      <div className="space-y-3.5">
+      <form id="video-asset-form" onSubmit={handleSubmit} className="space-y-3.5">
         <Field label="本讲标题">
           <input
             type="text"
             value={form.title}
-            onChange={(event) => setForm((prev) => ({ ...prev, title: event.target.value }))}
+            onChange={(event) => updateField("title", event.target.value)}
             placeholder="例如：第六讲｜列鼎制度与身份等级"
             className={inputClass}
           />
@@ -128,24 +153,33 @@ function VideoFormModalForm({ open, editing, onClose, onSubmit }: VideoFormModal
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="所属系列" hint={activeSeries ? activeSeries.subtitle : undefined}>
-            <select
-              value={form.seriesId}
-              onChange={(event) => {
-                const next = series.find((item) => item.id === event.target.value);
-                setForm((prev) => ({
-                  ...prev,
-                  seriesId: event.target.value,
-                  lecturer: next ? next.lecturer : prev.lecturer,
-                }));
-              }}
-              className={selectClass}
-            >
-              {series.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
+            <div className="relative">
+              <select
+                value={form.seriesId}
+                onChange={(event) => {
+                  const nextId = event.target.value;
+                  const next = series.find((item) => item.id === nextId);
+                  setError("");
+                  setForm((prev) => ({
+                    ...prev,
+                    seriesId: nextId,
+                    lecturer: next ? next.lecturer : prev.lecturer,
+                    episode: editing ? prev.episode : nextEpisodeOf(nextId),
+                  }));
+                }}
+                className={cn(selectClass, "appearance-none pr-9")}
+              >
+                {series.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                aria-hidden="true"
+                className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              />
+            </div>
           </Field>
           <Field label="第几讲">
             <input
@@ -153,7 +187,7 @@ function VideoFormModalForm({ open, editing, onClose, onSubmit }: VideoFormModal
               min="1"
               step="1"
               value={form.episode}
-              onChange={(event) => setForm((prev) => ({ ...prev, episode: event.target.value }))}
+              onChange={(event) => updateField("episode", event.target.value)}
               className={inputClass}
             />
           </Field>
@@ -164,7 +198,7 @@ function VideoFormModalForm({ open, editing, onClose, onSubmit }: VideoFormModal
             <input
               type="text"
               value={form.lecturer}
-              onChange={(event) => setForm((prev) => ({ ...prev, lecturer: event.target.value }))}
+              onChange={(event) => updateField("lecturer", event.target.value)}
               className={inputClass}
             />
           </Field>
@@ -174,7 +208,7 @@ function VideoFormModalForm({ open, editing, onClose, onSubmit }: VideoFormModal
               min="0.1"
               step="0.1"
               value={form.minutes}
-              onChange={(event) => setForm((prev) => ({ ...prev, minutes: event.target.value }))}
+              onChange={(event) => updateField("minutes", event.target.value)}
               placeholder="例如：62"
               className={inputClass}
             />
@@ -183,57 +217,78 @@ function VideoFormModalForm({ open, editing, onClose, onSubmit }: VideoFormModal
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="权限等级" hint={tierMeta[form.tier].note}>
-            <select
-              value={form.tier}
-              onChange={(event) =>
-                setForm((prev) => ({ ...prev, tier: event.target.value as AssetTier }))
-              }
-              className={selectClass}
-            >
-              <option value="research">馆藏研究级</option>
-              <option value="public">对外传播级</option>
-              <option value="commercial">商业授权级</option>
-            </select>
+            <div className="relative">
+              <select
+                value={form.tier}
+                onChange={(event) => updateField("tier", event.target.value as AssetTier)}
+                className={cn(selectClass, "appearance-none pr-9")}
+              >
+                <option value="research">馆藏研究级</option>
+                <option value="public">对外传播级</option>
+                <option value="commercial">商业授权级</option>
+              </select>
+              <ChevronDown
+                aria-hidden="true"
+                className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              />
+            </div>
           </Field>
           <Field label="编目负责人">
             <input
               type="text"
               value={form.owner}
-              onChange={(event) => setForm((prev) => ({ ...prev, owner: event.target.value }))}
+              onChange={(event) => updateField("owner", event.target.value)}
               className={inputClass}
             />
           </Field>
         </div>
 
-        <Field label="标准标签" hint="用顿号或逗号分隔；建议从标准词表中选择，避免同义词泛滥">
+        <Field label="标准标签" hint="用顿号或逗号分隔；点击下方常用词可快速增减">
           <input
             type="text"
             value={form.tags}
-            onChange={(event) => setForm((prev) => ({ ...prev, tags: event.target.value }))}
+            onChange={(event) => updateField("tags", event.target.value)}
             placeholder="商代晚期、青铜、礼制"
             className={inputClass}
           />
         </Field>
 
         <div className="flex flex-wrap gap-1.5">
-          {tagSuggestions.map((tag) => (
-            <button
-              key={tag}
-              type="button"
-              onClick={() => appendTag(tag)}
-              className="cursor-pointer whitespace-nowrap rounded border border-border bg-background px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:border-primary/35 hover:text-primary"
-            >
-              + {tag}
-            </button>
-          ))}
+          {tagSuggestions.map((tag) => {
+            const active = selectedTags.has(tag);
+            return (
+              <button
+                key={tag}
+                type="button"
+                aria-pressed={active}
+                onClick={() => toggleTag(tag)}
+                className={cn(
+                  "inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded border px-2 py-0.5 text-[11px] transition-colors",
+                  active
+                    ? "border-primary/40 bg-primary/10 text-primary"
+                    : "border-border bg-background text-muted-foreground hover:border-primary/35 hover:text-primary",
+                )}
+              >
+                <i
+                  aria-hidden="true"
+                  className={`${active ? "ri-check-line" : "ri-add-line"} text-[11px] leading-none`}
+                />
+                {tag}
+              </button>
+            );
+          })}
         </div>
 
         {error ? (
-          <p className="rounded-lg border border-border bg-muted px-3 py-2 text-xs text-muted-foreground">
+          <p
+            role="alert"
+            className="flex items-center gap-1.5 rounded border border-primary/35 bg-primary/10 px-3 py-2 text-xs text-primary"
+          >
+            <i aria-hidden="true" className="ri-error-warning-line text-sm leading-none" />
             {error}
           </p>
         ) : null}
-      </div>
+      </form>
     </Modal>
   );
 }

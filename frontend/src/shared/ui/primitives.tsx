@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 export const inputClass =
   "w-full min-w-0 rounded border border-border bg-background px-3 py-2 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/15";
 
-export const selectClass = `${inputClass} cursor-pointer pr-8`;
+export const selectClass = `${inputClass} cursor-pointer truncate whitespace-nowrap pr-8`;
 
 export const primaryButton =
   "inline-flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded bg-primary px-3.5 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50";
