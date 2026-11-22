@@ -164,40 +164,15 @@ export default function LiveAssets() {
     if (dropped) handleSelectFile(dropped);
   };
 
-  const stats = [
-    {
-      label: "已入库素材",
-      value: videos.data ? String(videos.data.total) : "—",
-      unit: videos.data ? "条" : undefined,
-      hint: "已完成上传与对象校验",
-      icon: "ri-film-line",
-    },
-    {
-      label: "内容分析",
-      value: info.data ? (info.data.analysis_enabled ? "已启用" : "待配置") : "—",
-      hint: info.data?.analysis_enabled ? "上传后自动提取和索引片段" : "配置百炼密钥后处理排队素材",
-      icon: "ri-file-text-line",
-    },
-    {
-      label: "单文件上限",
-      value: info.data ? sizeLabel(info.data.upload_max_bytes) : "—",
-      hint: "支持 MP4、MOV、MKV、WebM、AVI",
-      icon: "ri-upload-2-line",
-    },
-    {
-      label: "知识关联",
-      value: "待开放",
-      hint: "知识点与片段能力正在建设",
-      icon: "ri-node-tree",
-    },
-  ];
+  const analysisDisabled = info.data && !info.data.analysis_enabled;
+  const pageStart = videos.data && videos.data.total > 0 ? page * 20 + 1 : 0;
+  const pageEnd = videos.data ? Math.min(videos.data.total, page * 20 + pageItems.length) : 0;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader
         eyebrow="Media Library"
         title="媒资库"
-        description="保存馆藏视频原始资料。从可靠入库开始，为内容理解、编目与知识关联建立基础。"
         actions={
           <>
             <Button variant="outline" asChild>
@@ -228,28 +203,13 @@ export default function LiveAssets() {
         }
       />
 
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {stats.map((item) => (
-          <div
-            key={item.label}
-            className="flex items-start justify-between gap-3 rounded border border-border bg-background px-4 py-3.5"
-          >
-            <div className="min-w-0">
-              <dt className="text-[12px] text-muted-foreground">{item.label}</dt>
-              <dd className="mt-1 flex items-baseline gap-1 font-heading text-xl text-foreground">
-                {item.value}
-                {item.unit ? (
-                  <span className="font-body text-xs text-muted-foreground">{item.unit}</span>
-                ) : null}
-              </dd>
-              <dd className="mt-0.5 text-[11px] leading-snug text-muted-foreground">{item.hint}</dd>
-            </div>
-            <span className="hidden h-8 w-8 shrink-0 items-center justify-center rounded bg-muted text-muted-foreground sm:flex">
-              <i aria-hidden="true" className={`${item.icon} text-sm leading-none`} />
-            </span>
-          </div>
-        ))}
-      </dl>
+      {/* 内容分析正常启用时静默不打扰，仅未配置时单行提示。 */}
+      {analysisDisabled && (
+        <div className="flex items-center gap-2 rounded border border-notice/40 bg-notice/10 px-3.5 py-2 text-xs text-notice">
+          <AlertCircle aria-hidden="true" className="size-3.5 shrink-0" />
+          <span>内容分析暂未启用，配置百炼密钥后将自动处理排队素材。</span>
+        </div>
+      )}
 
       {retry.isError && (
         <div
@@ -266,9 +226,9 @@ export default function LiveAssets() {
         subtitle={
           videos.data
             ? filterActive
-              ? `当前页匹配 ${items.length} 条 · 总库 ${videos.data.total} 条`
-              : `共 ${videos.data.total} 条 · 每页 20 条`
-            : "读取资料库"
+              ? `当前页匹配 ${items.length} 条 · 共 ${videos.data.total} 条`
+              : `共 ${videos.data.total} 条`
+            : undefined
         }
         action={
           filterActive ? (
@@ -322,26 +282,21 @@ export default function LiveAssets() {
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="relative min-w-0 flex-1">
-              <i
-                className="ri-search-line pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-base leading-none text-muted-foreground"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                aria-label="搜索当前页素材"
-                placeholder="搜索文件名、分类或标签"
-                value={query}
-                onChange={(event) =>
-                  setParams(event.target.value ? { q: event.target.value } : {}, { replace: true })
-                }
-                className={`${inputClass} pl-9`}
-              />
-            </div>
-            <span className="whitespace-nowrap font-label text-xs text-muted-foreground">
-              当前页 {items.length} 条
-            </span>
+          <div className="relative min-w-0">
+            <i
+              className="ri-search-line pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-base leading-none text-muted-foreground"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              aria-label="搜索当前页素材"
+              placeholder="搜索文件名、分类或标签"
+              value={query}
+              onChange={(event) =>
+                setParams(event.target.value ? { q: event.target.value } : {}, { replace: true })
+              }
+              className={`${inputClass} pl-9`}
+            />
           </div>
         </div>
 
@@ -533,8 +488,10 @@ export default function LiveAssets() {
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3 text-xs md:px-5">
-          <span className="text-muted-foreground">
-            分析完成后，可前往馆藏问答按画面或讲解内容检索片段。
+          <span className="font-label text-muted-foreground">
+            {videos.data && videos.data.total > 0
+              ? `第 ${pageStart}–${pageEnd} 条，共 ${videos.data.total} 条`
+              : "共 0 条"}
           </span>
           <div className="flex items-center gap-2.5">
             <Button

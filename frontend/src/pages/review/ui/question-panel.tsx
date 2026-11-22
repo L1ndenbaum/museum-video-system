@@ -390,9 +390,6 @@ export function QuestionPanel({ onPlay }: { onPlay: (hit: PlayableSegment) => vo
           <h1 className="mt-1.5 font-heading text-2xl text-foreground md:text-[1.7rem]">
             馆藏问答
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            面向已分析入库的馆藏视频提问，按需检索片段并支持引用定位播放。
-          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button
@@ -483,7 +480,7 @@ export function QuestionPanel({ onPlay }: { onPlay: (hit: PlayableSegment) => vo
               const el = event.currentTarget;
               follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
             }}
-            className="h-[max(20rem,calc(100dvh-20rem))] min-h-56 overflow-y-auto overscroll-contain px-4 py-4 scrollbar-thin sm:px-6"
+            className="h-[max(20rem,calc(100dvh-18rem))] min-h-56 overflow-y-auto overscroll-contain px-4 py-4 scrollbar-thin sm:px-6"
           >
             {sessionId && history.isPending && !entries.length && (
               <output className="flex items-center justify-center gap-2 py-12 text-xs text-muted-foreground">
