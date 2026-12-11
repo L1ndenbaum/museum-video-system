@@ -138,7 +138,7 @@ def _create_analysis() -> None:
 def _create_conversations() -> None:
     timestamp = sa.DateTime(timezone=True)
     op.create_table(
-        "museum_sessions",
+        "museum_agent_conversations",
         sa.Column(
             "id",
             sa.Uuid(),
@@ -154,64 +154,109 @@ def _create_conversations() -> None:
         ),
     )
     op.create_index(
-        "ix_museum_sessions_history",
-        "museum_sessions",
+        "ix_museum_agent_conversations_history",
+        "museum_agent_conversations",
         ["account_id", sa.text("last_activity_at DESC"), sa.text("id DESC")],
     )
     op.create_table(
-        "museum_turns",
+        "museum_agent_runs",
         sa.Column(
-            "id", sa.Uuid(), primary_key=True, comment="提问的 UUIDv7，也是请求重发时的幂等标识"
+            "id", sa.Uuid(), primary_key=True, comment="客户端生成的运行 UUIDv7，重发沿用该幂等标识"
         ),
-        sa.Column("session_id", sa.Uuid(), nullable=False, comment="所属问答会话标识"),
+        sa.Column("conversation_id", sa.Uuid(), nullable=False, comment="所属问答会话标识"),
         sa.Column(
-            "position", sa.Integer(), nullable=False, comment="轮次在会话内的顺序，从 1 开始"
+            "position",
+            sa.BigInteger(),
+            nullable=False,
+            comment="本次提问的会话内消息序号，分页游标",
         ),
-        sa.Column(
-            "protocol_version", sa.Integer(), nullable=False, comment="用于重建本轮消息的协议版本"
-        ),
-        sa.Column("status", sa.String(16), nullable=False, comment="轮次的运行或终止状态"),
+        sa.Column("status", sa.String(16), nullable=False, comment="本次运行的执行状态"),
         sa.Column("error", JSONB(), comment="面向用户的失败或中断信息"),
-        sa.Column("started_at", timestamp, nullable=False, comment="轮次创建时间"),
-        sa.Column("deadline_at", timestamp, nullable=False, comment="超过此时间可回收运行中的轮次"),
-        sa.Column("finished_at", timestamp, comment="轮次进入终态的时间"),
-        sa.UniqueConstraint("session_id", "position"),
+        sa.Column("started_at", timestamp, nullable=False, comment="运行开始时间"),
+        sa.Column("deadline_at", timestamp, nullable=False, comment="超过此时间可回收未完成的运行"),
+        sa.Column("finished_at", timestamp, comment="运行进入终态的时间"),
         sa.CheckConstraint("position >= 1"),
         sa.CheckConstraint("status IN ('running','completed','failed','stopped','interrupted')"),
+        sa.UniqueConstraint("conversation_id", "position"),
     )
     op.create_index(
-        "uq_museum_turns_running",
-        "museum_turns",
-        ["session_id"],
+        "uq_museum_agent_runs_running",
+        "museum_agent_runs",
+        ["conversation_id"],
         unique=True,
         postgresql_where=sa.text("status = 'running'"),
     )
     op.create_table(
-        "museum_turn_items",
-        sa.Column("id", sa.Uuid(), primary_key=True, comment="流式更新与历史回放共用的消息 UUIDv7"),
-        sa.Column("turn_id", sa.Uuid(), nullable=False, comment="所属问答轮次标识"),
+        "museum_agent_messages",
         sa.Column(
-            "position",
-            sa.Integer(),
-            nullable=False,
-            comment="消息在轮次内的首次出现顺序，从 1 开始",
+            "id",
+            sa.Uuid(),
+            primary_key=True,
+            server_default=sa.text("uuidv7()"),
+            comment="原始消息 UUIDv7",
         ),
-        sa.Column("kind", sa.String(32), nullable=False, comment="共享 Agent 协议的消息类型"),
+        sa.Column("conversation_id", sa.Uuid(), nullable=False, comment="所属问答会话标识"),
+        sa.Column("run_id", sa.Uuid(), nullable=False, comment="产生消息的运行标识"),
+        sa.Column(
+            "seq", sa.BigInteger(), nullable=False, comment="会话内从 1 开始跨运行递增的消息序号"
+        ),
         sa.Column(
             "payload",
             JSONB(),
             nullable=False,
-            comment="该类型的消息快照，工具结果保留返回给模型的原始文本",
+            comment="单条 Pydantic AI ModelRequest 或 ModelResponse，写入后不可变",
         ),
-        sa.UniqueConstraint("turn_id", "position"),
-        sa.CheckConstraint("position >= 1"),
+        sa.Column("created_at", timestamp, nullable=False, comment="消息入库时间"),
+        sa.CheckConstraint("seq >= 1"),
+        sa.UniqueConstraint("conversation_id", "seq"),
+    )
+    op.create_index("ix_museum_agent_messages_run", "museum_agent_messages", ["run_id", "seq"])
+    op.create_table(
+        "museum_agent_checkpoints",
+        sa.Column(
+            "id",
+            sa.Uuid(),
+            primary_key=True,
+            server_default=sa.text("uuidv7()"),
+            comment="压缩检查点 UUIDv7",
+        ),
+        sa.Column("conversation_id", sa.Uuid(), nullable=False, comment="所属问答会话标识"),
+        sa.Column(
+            "triggered_at_seq",
+            sa.BigInteger(),
+            nullable=False,
+            comment="触发压缩时最后一条原始消息序号",
+        ),
+        sa.Column(
+            "covered_through_seq",
+            sa.BigInteger(),
+            nullable=False,
+            comment="累计摘要覆盖到的原始消息序号，含该条",
+        ),
+        sa.Column("summary", JSONB(), nullable=False, comment="累计上下文摘要，独立于原始消息"),
+        sa.Column("created_at", timestamp, nullable=False, comment="检查点创建时间"),
+        sa.CheckConstraint("covered_through_seq <= triggered_at_seq"),
+        sa.ForeignKeyConstraint(
+            ["conversation_id", "covered_through_seq"],
+            ["museum_agent_messages.conversation_id", "museum_agent_messages.seq"],
+        ),
+        sa.ForeignKeyConstraint(
+            ["conversation_id", "triggered_at_seq"],
+            ["museum_agent_messages.conversation_id", "museum_agent_messages.seq"],
+        ),
+    )
+    op.create_index(
+        "ix_museum_agent_checkpoints_coverage",
+        "museum_agent_checkpoints",
+        ["conversation_id", "covered_through_seq"],
     )
 
 
 def downgrade() -> None:
-    op.drop_table("museum_turn_items")
-    op.drop_table("museum_turns")
-    op.drop_table("museum_sessions")
+    op.drop_table("museum_agent_checkpoints")
+    op.drop_table("museum_agent_messages")
+    op.drop_table("museum_agent_runs")
+    op.drop_table("museum_agent_conversations")
     op.drop_table("museum_video_segments")
     op.drop_table("museum_analysis_jobs")
     op.drop_table("museum_videos")

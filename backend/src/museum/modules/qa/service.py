@@ -1,11 +1,8 @@
-import json
-import logging
-from collections.abc import AsyncGenerator, Awaitable, Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from uuid import UUID
 
 from pydantic_ai import Agent, ModelRetry, RunContext
-from pydantic_ai.exceptions import AgentRunError, RunTimedOut
 from pydantic_ai.models import Model
 from pydantic_ai.settings import ModelSettings
 
@@ -14,22 +11,8 @@ from museum.modules.analysis.contracts import (
     SearchSegmentsResponse,
     SegmentHit,
 )
-from museum.modules.qa.context import SOURCE_LINK, message_history
+from museum.modules.qa.context import SOURCE_LINK
 from museum.modules.qa.contracts import QuestionText
-from museum.modules.qa.history import MODEL_TIMEOUT
-from museum.shared.agent.base import AgentError
-from museum.shared.agent.events import (
-    AgentEvent,
-    ItemUpdated,
-    TurnCompleted,
-    TurnEvent,
-    TurnFailed,
-    TurnStarted,
-)
-from museum.shared.agent.items import UserMessageItem
-from museum.shared.agent.projector import PydanticAIProjector
-from museum.shared.agent.turn import Turn
-from museum.shared.http.contracts import AppError
 
 type SegmentSearch = Callable[[SearchSegmentsRequest], Awaitable[SearchSegmentsResponse]]
 
@@ -85,10 +68,11 @@ def build_agent(model: Model) -> Agent[Evidence, str]:
     )
 
     @agent.tool(sequential=True)
-    async def search_segments(ctx: RunContext[Evidence], query: QuestionText) -> str:
+    async def search_segments(
+        ctx: RunContext[Evidence], query: QuestionText
+    ) -> list[dict[str, object]]:
         """检索已发布的馆藏片段，返回带序号的证据。"""
-        # 明确返回 JSON 文本，空集合和单个命中也保持可回放的数组形式。
-        return json.dumps(await ctx.deps.lookup(query), ensure_ascii=False, separators=(",", ":"))
+        return await ctx.deps.lookup(query)
 
     @agent.output_validator
     def validate_sources(ctx: RunContext[Evidence], output: str) -> str:
@@ -100,56 +84,7 @@ def build_agent(model: Model) -> Agent[Evidence, str]:
     return agent
 
 
+@dataclass
 class QuestionService:
-    def __init__(self, agent: Agent[Evidence, str], search: SegmentSearch) -> None:
-        self.agent = agent
-        self.search = search
-
-    async def stream(self, turn: Turn, previous: list[Turn]) -> AsyncGenerator[TurnEvent]:
-        user = turn.items[0]
-        if not isinstance(user, UserMessageItem):
-            raise ValueError("轮次缺少用户消息")
-        sequence = 0
-
-        def frame(event: AgentEvent) -> TurnEvent:
-            nonlocal sequence
-            sequence += 1
-            return TurnEvent(turn_id=turn.id, sequence=sequence, event=event)
-
-        yield frame(TurnStarted(turn=turn.model_copy(update={"items": []})))
-        yield frame(ItemUpdated(item=user))
-        evidence = Evidence(self.search)
-        projector = PydanticAIProjector()
-        try:
-            async with self.agent.run_stream_events(
-                user.text,
-                deps=evidence,
-                message_history=message_history(previous),
-                timeout=MODEL_TIMEOUT,
-            ) as events:
-                async for event in events:
-                    for update in projector.project(event):
-                        yield frame(update)
-        except RunTimedOut:
-            failure = TurnFailed(code="QA_TIMEOUT", message="问答超时，请稍后重试")
-        except AppError as exc:
-            failure = TurnFailed(code=exc.code, message=exc.message)
-        except AgentRunError as exc:
-            # 仅记录类型以区分上游与运行预算错误，避免第三方异常正文泄露上下文。
-            logging.getLogger(__name__).info(
-                "问答模型调用失败",
-                extra={"turn_id": str(turn.id), "error_type": type(exc).__name__},
-            )
-            failure = TurnFailed(code="QA_UNAVAILABLE", message="暂时无法生成回答，请重试")
-        except Exception:
-            logging.getLogger(__name__).exception("问答执行失败", extra={"turn_id": str(turn.id)})
-            failure = TurnFailed(code="QA_UNAVAILABLE", message="暂时无法生成回答，请重试")
-        else:
-            yield frame(TurnCompleted())
-            return
-        logging.getLogger(__name__).warning(
-            "问答未完成", extra={"turn_id": str(turn.id), "code": failure.code}
-        )
-        for update in projector.fail_tools(AgentError(code=failure.code, message=failure.message)):
-            yield frame(update)
-        yield frame(failure)
+    agent: Agent[Evidence, str]
+    search: SegmentSearch

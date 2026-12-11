@@ -47,153 +47,6 @@
         "title": "AccountInfo",
         "type": "object"
       },
-      "AgentError": {
-        "additionalProperties": false,
-        "properties": {
-          "code": {
-            "title": "Code",
-            "type": "string"
-          },
-          "message": {
-            "title": "Message",
-            "type": "string"
-          }
-        },
-        "required": [
-          "code",
-          "message"
-        ],
-        "title": "AgentError",
-        "type": "object"
-      },
-      "AgentEvent": {
-        "discriminator": {
-          "mapping": {
-            "item_delta": "#/components/schemas/ItemDelta",
-            "item_updated": "#/components/schemas/ItemUpdated",
-            "turn_completed": "#/components/schemas/TurnCompleted",
-            "turn_failed": "#/components/schemas/TurnFailed",
-            "turn_snapshot": "#/components/schemas/TurnSnapshot",
-            "turn_started": "#/components/schemas/TurnStarted"
-          },
-          "propertyName": "type"
-        },
-        "oneOf": [
-          {
-            "$ref": "#/components/schemas/TurnStarted"
-          },
-          {
-            "$ref": "#/components/schemas/TurnSnapshot"
-          },
-          {
-            "$ref": "#/components/schemas/ItemUpdated"
-          },
-          {
-            "$ref": "#/components/schemas/ItemDelta"
-          },
-          {
-            "$ref": "#/components/schemas/TurnCompleted"
-          },
-          {
-            "$ref": "#/components/schemas/TurnFailed"
-          }
-        ]
-      },
-      "AgentItem": {
-        "discriminator": {
-          "mapping": {
-            "agent_message": "#/components/schemas/AgentMessageItem",
-            "reasoning": "#/components/schemas/AgentReasoningItem",
-            "tool_call": "#/components/schemas/ToolCallItem",
-            "user_message": "#/components/schemas/UserMessageItem"
-          },
-          "propertyName": "kind"
-        },
-        "oneOf": [
-          {
-            "$ref": "#/components/schemas/UserMessageItem"
-          },
-          {
-            "$ref": "#/components/schemas/AgentMessageItem"
-          },
-          {
-            "$ref": "#/components/schemas/AgentReasoningItem"
-          },
-          {
-            "$ref": "#/components/schemas/ToolCallItem"
-          }
-        ]
-      },
-      "AgentMessageItem": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "kind": {
-            "const": "agent_message",
-            "default": "agent_message",
-            "title": "Kind",
-            "type": "string"
-          },
-          "status": {
-            "enum": [
-              "draft",
-              "completed"
-            ],
-            "title": "Status",
-            "type": "string"
-          },
-          "text": {
-            "title": "Text",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "status",
-          "text"
-        ],
-        "title": "AgentMessageItem",
-        "type": "object"
-      },
-      "AgentReasoningItem": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "kind": {
-            "const": "reasoning",
-            "default": "reasoning",
-            "title": "Kind",
-            "type": "string"
-          },
-          "status": {
-            "enum": [
-              "draft",
-              "completed"
-            ],
-            "title": "Status",
-            "type": "string"
-          },
-          "text": {
-            "title": "Text",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "status",
-          "text"
-        ],
-        "title": "AgentReasoningItem",
-        "type": "object"
-      },
       "ApiEnvelope_AccountInfo_": {
         "properties": {
           "code": {
@@ -437,28 +290,6 @@
         "title": "ApiEnvelope[SystemInfo]",
         "type": "object"
       },
-      "ApiEnvelope_Turn_": {
-        "properties": {
-          "code": {
-            "default": "SUCCESS",
-            "title": "Code",
-            "type": "string"
-          },
-          "data": {
-            "$ref": "#/components/schemas/Turn"
-          },
-          "message": {
-            "default": "操作成功",
-            "title": "Message",
-            "type": "string"
-          }
-        },
-        "required": [
-          "data"
-        ],
-        "title": "ApiEnvelope[Turn]",
-        "type": "object"
-      },
       "ApiEnvelope_VideoResponse_": {
         "properties": {
           "code": {
@@ -490,6 +321,11 @@
             "title": "Question",
             "type": "string"
           },
+          "run_id": {
+            "format": "uuid7",
+            "title": "Run Id",
+            "type": "string"
+          },
           "session_id": {
             "anyOf": [
               {
@@ -501,16 +337,11 @@
               }
             ],
             "title": "Session Id"
-          },
-          "turn_id": {
-            "format": "uuid7",
-            "title": "Turn Id",
-            "type": "string"
           }
         },
         "required": [
           "question",
-          "turn_id"
+          "run_id"
         ],
         "title": "AskQuestionRequest",
         "type": "object"
@@ -605,6 +436,727 @@
         "title": "CreateUploadResponse",
         "type": "object"
       },
+      "DataUIPart": {
+        "additionalProperties": false,
+        "description": "Data part with dynamic type based on data name.",
+        "properties": {
+          "data": {
+            "title": "Data"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "type": {
+            "pattern": "^data-",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "data"
+        ],
+        "title": "DataUIPart",
+        "type": "object"
+      },
+      "DynamicToolApprovalRequestedPart": {
+        "additionalProperties": false,
+        "description": "Dynamic tool part in approval-requested state (awaiting user decision).",
+        "properties": {
+          "approval": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ToolApprovalRequested"
+              },
+              {
+                "$ref": "#/components/schemas/ToolApprovalResponded"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval"
+          },
+          "callProviderMetadata": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Callprovidermetadata"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "providerExecuted": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Providerexecuted"
+          },
+          "state": {
+            "const": "approval-requested",
+            "default": "approval-requested",
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "toolCallId": {
+            "title": "Toolcallid",
+            "type": "string"
+          },
+          "toolName": {
+            "title": "Toolname",
+            "type": "string"
+          },
+          "type": {
+            "const": "dynamic-tool",
+            "default": "dynamic-tool",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "toolName",
+          "toolCallId",
+          "input"
+        ],
+        "title": "DynamicToolApprovalRequestedPart",
+        "type": "object"
+      },
+      "DynamicToolApprovalRespondedPart": {
+        "additionalProperties": false,
+        "description": "Dynamic tool part in approval-responded state (user approved/denied, execution pending).",
+        "properties": {
+          "approval": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ToolApprovalRequested"
+              },
+              {
+                "$ref": "#/components/schemas/ToolApprovalResponded"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval"
+          },
+          "callProviderMetadata": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Callprovidermetadata"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "providerExecuted": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Providerexecuted"
+          },
+          "state": {
+            "const": "approval-responded",
+            "default": "approval-responded",
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "toolCallId": {
+            "title": "Toolcallid",
+            "type": "string"
+          },
+          "toolName": {
+            "title": "Toolname",
+            "type": "string"
+          },
+          "type": {
+            "const": "dynamic-tool",
+            "default": "dynamic-tool",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "toolName",
+          "toolCallId",
+          "input"
+        ],
+        "title": "DynamicToolApprovalRespondedPart",
+        "type": "object"
+      },
+      "DynamicToolInputAvailablePart": {
+        "additionalProperties": false,
+        "description": "Dynamic tool part in input-available state.",
+        "properties": {
+          "approval": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ToolApprovalRequested"
+              },
+              {
+                "$ref": "#/components/schemas/ToolApprovalResponded"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval"
+          },
+          "callProviderMetadata": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Callprovidermetadata"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "providerExecuted": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Providerexecuted"
+          },
+          "state": {
+            "const": "input-available",
+            "default": "input-available",
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "toolCallId": {
+            "title": "Toolcallid",
+            "type": "string"
+          },
+          "toolName": {
+            "title": "Toolname",
+            "type": "string"
+          },
+          "type": {
+            "const": "dynamic-tool",
+            "default": "dynamic-tool",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "toolName",
+          "toolCallId",
+          "input"
+        ],
+        "title": "DynamicToolInputAvailablePart",
+        "type": "object"
+      },
+      "DynamicToolInputStreamingPart": {
+        "additionalProperties": false,
+        "description": "Dynamic tool part in input-streaming state.",
+        "properties": {
+          "approval": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ToolApprovalRequested"
+              },
+              {
+                "$ref": "#/components/schemas/ToolApprovalResponded"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval"
+          },
+          "callProviderMetadata": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Callprovidermetadata"
+          },
+          "input": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input"
+          },
+          "inputEncoding": {
+            "anyOf": [
+              {
+                "enum": [
+                  "json",
+                  "text"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inputencoding"
+          },
+          "providerExecuted": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Providerexecuted"
+          },
+          "rawInput": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rawinput"
+          },
+          "state": {
+            "const": "input-streaming",
+            "default": "input-streaming",
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "toolCallId": {
+            "title": "Toolcallid",
+            "type": "string"
+          },
+          "toolName": {
+            "title": "Toolname",
+            "type": "string"
+          },
+          "type": {
+            "const": "dynamic-tool",
+            "default": "dynamic-tool",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "toolName",
+          "toolCallId"
+        ],
+        "title": "DynamicToolInputStreamingPart",
+        "type": "object"
+      },
+      "DynamicToolOutputAvailablePart": {
+        "additionalProperties": false,
+        "description": "Dynamic tool part in output-available state.",
+        "properties": {
+          "approval": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ToolApprovalRequested"
+              },
+              {
+                "$ref": "#/components/schemas/ToolApprovalResponded"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval"
+          },
+          "callProviderMetadata": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Callprovidermetadata"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "output": {
+            "title": "Output"
+          },
+          "preliminary": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preliminary"
+          },
+          "providerExecuted": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Providerexecuted"
+          },
+          "resultProviderMetadata": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resultprovidermetadata"
+          },
+          "state": {
+            "const": "output-available",
+            "default": "output-available",
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "toolCallId": {
+            "title": "Toolcallid",
+            "type": "string"
+          },
+          "toolName": {
+            "title": "Toolname",
+            "type": "string"
+          },
+          "type": {
+            "const": "dynamic-tool",
+            "default": "dynamic-tool",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "toolName",
+          "toolCallId",
+          "input",
+          "output"
+        ],
+        "title": "DynamicToolOutputAvailablePart",
+        "type": "object"
+      },
+      "DynamicToolOutputDeniedPart": {
+        "additionalProperties": false,
+        "description": "Dynamic tool part in output-denied state (tool was denied, terminal state).",
+        "properties": {
+          "approval": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ToolApprovalRequested"
+              },
+              {
+                "$ref": "#/components/schemas/ToolApprovalResponded"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval"
+          },
+          "callProviderMetadata": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Callprovidermetadata"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "providerExecuted": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Providerexecuted"
+          },
+          "state": {
+            "const": "output-denied",
+            "default": "output-denied",
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "toolCallId": {
+            "title": "Toolcallid",
+            "type": "string"
+          },
+          "toolName": {
+            "title": "Toolname",
+            "type": "string"
+          },
+          "type": {
+            "const": "dynamic-tool",
+            "default": "dynamic-tool",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "toolName",
+          "toolCallId",
+          "input"
+        ],
+        "title": "DynamicToolOutputDeniedPart",
+        "type": "object"
+      },
+      "DynamicToolOutputErrorPart": {
+        "additionalProperties": false,
+        "description": "Dynamic tool part in output-error state.",
+        "properties": {
+          "approval": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ToolApprovalRequested"
+              },
+              {
+                "$ref": "#/components/schemas/ToolApprovalResponded"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval"
+          },
+          "callProviderMetadata": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Callprovidermetadata"
+          },
+          "errorText": {
+            "title": "Errortext",
+            "type": "string"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "providerExecuted": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Providerexecuted"
+          },
+          "resultProviderMetadata": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resultprovidermetadata"
+          },
+          "state": {
+            "const": "output-error",
+            "default": "output-error",
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "toolCallId": {
+            "title": "Toolcallid",
+            "type": "string"
+          },
+          "toolName": {
+            "title": "Toolname",
+            "type": "string"
+          },
+          "type": {
+            "const": "dynamic-tool",
+            "default": "dynamic-tool",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "toolName",
+          "toolCallId",
+          "input",
+          "errorText"
+        ],
+        "title": "DynamicToolOutputErrorPart",
+        "type": "object"
+      },
       "ErrorEnvelope": {
         "properties": {
           "code": {
@@ -625,52 +1177,158 @@
         "title": "ErrorEnvelope",
         "type": "object"
       },
-      "ItemDelta": {
+      "FileUIPart": {
         "additionalProperties": false,
+        "description": "A file part of a message.",
         "properties": {
-          "item_id": {
-            "format": "uuid",
-            "title": "Item Id",
+          "filename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filename"
+          },
+          "mediaType": {
+            "title": "Mediatype",
             "type": "string"
           },
-          "text": {
-            "title": "Text",
-            "type": "string"
+          "providerMetadata": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Providermetadata"
           },
           "type": {
-            "const": "item_delta",
-            "default": "item_delta",
+            "const": "file",
+            "default": "file",
             "title": "Type",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
             "type": "string"
           }
         },
         "required": [
-          "item_id",
-          "text"
+          "mediaType",
+          "url"
         ],
-        "title": "ItemDelta",
+        "title": "FileUIPart",
         "type": "object"
       },
-      "ItemUpdated": {
+      "HistoryMessage": {
         "additionalProperties": false,
         "properties": {
-          "item": {
-            "$ref": "#/components/schemas/AgentItem"
+          "id": {
+            "title": "Id",
+            "type": "string"
           },
-          "type": {
-            "const": "item_updated",
-            "default": "item_updated",
-            "title": "Type",
+          "metadata": {
+            "$ref": "#/components/schemas/RunMetadata"
+          },
+          "parts": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/TextUIPart"
+                },
+                {
+                  "$ref": "#/components/schemas/ReasoningUIPart"
+                },
+                {
+                  "$ref": "#/components/schemas/ToolInputStreamingPart"
+                },
+                {
+                  "$ref": "#/components/schemas/ToolInputAvailablePart"
+                },
+                {
+                  "$ref": "#/components/schemas/ToolOutputAvailablePart"
+                },
+                {
+                  "$ref": "#/components/schemas/ToolOutputErrorPart"
+                },
+                {
+                  "$ref": "#/components/schemas/ToolApprovalRequestedPart"
+                },
+                {
+                  "$ref": "#/components/schemas/ToolApprovalRespondedPart"
+                },
+                {
+                  "$ref": "#/components/schemas/ToolOutputDeniedPart"
+                },
+                {
+                  "$ref": "#/components/schemas/DynamicToolInputStreamingPart"
+                },
+                {
+                  "$ref": "#/components/schemas/DynamicToolInputAvailablePart"
+                },
+                {
+                  "$ref": "#/components/schemas/DynamicToolOutputAvailablePart"
+                },
+                {
+                  "$ref": "#/components/schemas/DynamicToolOutputErrorPart"
+                },
+                {
+                  "$ref": "#/components/schemas/DynamicToolApprovalRequestedPart"
+                },
+                {
+                  "$ref": "#/components/schemas/DynamicToolApprovalRespondedPart"
+                },
+                {
+                  "$ref": "#/components/schemas/DynamicToolOutputDeniedPart"
+                },
+                {
+                  "$ref": "#/components/schemas/SourceUrlUIPart"
+                },
+                {
+                  "$ref": "#/components/schemas/SourceDocumentUIPart"
+                },
+                {
+                  "$ref": "#/components/schemas/FileUIPart"
+                },
+                {
+                  "$ref": "#/components/schemas/DataUIPart"
+                },
+                {
+                  "$ref": "#/components/schemas/StepStartUIPart"
+                }
+              ]
+            },
+            "title": "Parts",
+            "type": "array"
+          },
+          "role": {
+            "enum": [
+              "system",
+              "user",
+              "assistant"
+            ],
+            "title": "Role",
             "type": "string"
           }
         },
         "required": [
-          "item"
+          "id",
+          "role",
+          "metadata",
+          "parts"
         ],
-        "title": "ItemUpdated",
+        "title": "HistoryMessage",
         "type": "object"
       },
-      "JsonValue": {},
       "LibraryVideo": {
         "additionalProperties": false,
         "properties": {
@@ -949,6 +1607,118 @@
         "title": "PlaySegmentRequest",
         "type": "object"
       },
+      "ReasoningUIPart": {
+        "additionalProperties": false,
+        "description": "A reasoning part of a message.",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "providerMetadata": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Providermetadata"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "streaming",
+                  "done"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "type": {
+            "const": "reasoning",
+            "default": "reasoning",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "ReasoningUIPart",
+        "type": "object"
+      },
+      "RunError": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "RunError",
+        "type": "object"
+      },
+      "RunMetadata": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunError"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "running",
+              "completed",
+              "failed",
+              "stopped",
+              "interrupted"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "RunMetadata",
+        "type": "object"
+      },
       "SearchSegmentsRequest": {
         "additionalProperties": false,
         "properties": {
@@ -1096,6 +1866,13 @@
       "SessionHistory": {
         "additionalProperties": false,
         "properties": {
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryMessage"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
           "next_before": {
             "anyOf": [
               {
@@ -1106,17 +1883,10 @@
               }
             ],
             "title": "Next Before"
-          },
-          "turns": {
-            "items": {
-              "$ref": "#/components/schemas/Turn"
-            },
-            "title": "Turns",
-            "type": "array"
           }
         },
         "required": [
-          "turns",
+          "messages",
           "next_before"
         ],
         "title": "SessionHistory",
@@ -1218,6 +1988,115 @@
         "title": "SessionSummary",
         "type": "object"
       },
+      "SourceDocumentUIPart": {
+        "additionalProperties": false,
+        "description": "A document source part of a message.",
+        "properties": {
+          "filename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filename"
+          },
+          "mediaType": {
+            "title": "Mediatype",
+            "type": "string"
+          },
+          "providerMetadata": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Providermetadata"
+          },
+          "sourceId": {
+            "title": "Sourceid",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "source-document",
+            "default": "source-document",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sourceId",
+          "mediaType",
+          "title"
+        ],
+        "title": "SourceDocumentUIPart",
+        "type": "object"
+      },
+      "SourceUrlUIPart": {
+        "additionalProperties": false,
+        "description": "A source part of a message.",
+        "properties": {
+          "providerMetadata": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Providermetadata"
+          },
+          "sourceId": {
+            "title": "Sourceid",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "type": {
+            "const": "source-url",
+            "default": "source-url",
+            "title": "Type",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sourceId",
+          "url"
+        ],
+        "title": "SourceUrlUIPart",
+        "type": "object"
+      },
       "StartMultipartRequest": {
         "additionalProperties": false,
         "properties": {
@@ -1259,25 +2138,39 @@
         "title": "StartMultipartRequest",
         "type": "object"
       },
-      "StopTurnRequest": {
+      "StepStartUIPart": {
+        "additionalProperties": false,
+        "description": "A step boundary part of a message.",
+        "properties": {
+          "type": {
+            "const": "step-start",
+            "default": "step-start",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "title": "StepStartUIPart",
+        "type": "object"
+      },
+      "StopRunRequest": {
         "additionalProperties": false,
         "properties": {
+          "run_id": {
+            "format": "uuid7",
+            "title": "Run Id",
+            "type": "string"
+          },
           "session_id": {
             "format": "uuid7",
             "title": "Session Id",
-            "type": "string"
-          },
-          "turn_id": {
-            "format": "uuid7",
-            "title": "Turn Id",
             "type": "string"
           }
         },
         "required": [
           "session_id",
-          "turn_id"
+          "run_id"
         ],
-        "title": "StopTurnRequest",
+        "title": "StopRunRequest",
         "type": "object"
       },
       "SystemInfo": {
@@ -1309,42 +2202,132 @@
         "title": "SystemInfo",
         "type": "object"
       },
-      "ToolCallItem": {
+      "TextUIPart": {
         "additionalProperties": false,
+        "description": "A text part of a message.",
         "properties": {
-          "arguments": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/JsonValue"
-            },
-            "title": "Arguments",
-            "type": "object"
-          },
-          "error": {
+          "providerMetadata": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/AgentError"
+                "additionalProperties": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "object"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Providermetadata"
           },
+          "state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "streaming",
+                  "done"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "type": {
+            "const": "text",
+            "default": "text",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "TextUIPart",
+        "type": "object"
+      },
+      "ToolApprovalRequested": {
+        "additionalProperties": false,
+        "description": "Tool approval in requested state (awaiting user response).",
+        "properties": {
           "id": {
-            "format": "uuid",
             "title": "Id",
             "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "ToolApprovalRequested",
+        "type": "object"
+      },
+      "ToolApprovalRequestedPart": {
+        "additionalProperties": false,
+        "description": "Tool part in approval-requested state (awaiting user decision).",
+        "properties": {
+          "approval": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ToolApprovalRequested"
+              },
+              {
+                "$ref": "#/components/schemas/ToolApprovalResponded"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval"
           },
-          "kind": {
-            "const": "tool_call",
-            "default": "tool_call",
-            "title": "Kind",
+          "callProviderMetadata": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Callprovidermetadata"
+          },
+          "input": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input"
+          },
+          "providerExecuted": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Providerexecuted"
+          },
+          "state": {
+            "const": "approval-requested",
+            "default": "approval-requested",
+            "title": "State",
             "type": "string"
           },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "result_text": {
+          "title": {
             "anyOf": [
               {
                 "type": "string"
@@ -1353,221 +2336,666 @@
                 "type": "null"
               }
             ],
-            "title": "Result Text"
+            "title": "Title"
           },
-          "status": {
-            "enum": [
-              "running",
-              "completed",
-              "failed",
-              "interrupted"
-            ],
-            "title": "Status",
+          "toolCallId": {
+            "title": "Toolcallid",
             "type": "string"
           },
-          "tool_call_id": {
-            "title": "Tool Call Id",
+          "type": {
+            "pattern": "^tool-",
+            "title": "Type",
             "type": "string"
           }
         },
         "required": [
-          "id",
-          "tool_call_id",
-          "name",
-          "arguments",
-          "status"
+          "type",
+          "toolCallId"
         ],
-        "title": "ToolCallItem",
+        "title": "ToolApprovalRequestedPart",
         "type": "object"
       },
-      "Turn": {
+      "ToolApprovalResponded": {
         "additionalProperties": false,
+        "description": "Tool approval in responded state (user has approved or denied).",
         "properties": {
-          "error": {
+          "approved": {
+            "title": "Approved",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/AgentError"
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/AgentItem"
-            },
-            "title": "Items",
-            "type": "array"
-          },
-          "session_id": {
-            "format": "uuid",
-            "title": "Session Id",
-            "type": "string"
-          },
-          "status": {
-            "enum": [
-              "running",
-              "completed",
-              "failed",
-              "interrupted",
-              "stopped"
             ],
-            "title": "Status",
-            "type": "string"
-          },
-          "version": {
-            "const": 4,
-            "default": 4,
-            "title": "Version",
-            "type": "integer"
+            "title": "Reason"
           }
         },
         "required": [
           "id",
-          "session_id",
-          "status",
-          "items"
+          "approved"
         ],
-        "title": "Turn",
+        "title": "ToolApprovalResponded",
         "type": "object"
       },
-      "TurnCompleted": {
+      "ToolApprovalRespondedPart": {
         "additionalProperties": false,
+        "description": "Tool part in approval-responded state (user approved/denied, execution pending).",
         "properties": {
-          "type": {
-            "const": "turn_completed",
-            "default": "turn_completed",
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "title": "TurnCompleted",
-        "type": "object"
-      },
-      "TurnEvent": {
-        "additionalProperties": false,
-        "properties": {
-          "event": {
-            "$ref": "#/components/schemas/AgentEvent"
+          "approval": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ToolApprovalRequested"
+              },
+              {
+                "$ref": "#/components/schemas/ToolApprovalResponded"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval"
           },
-          "sequence": {
-            "minimum": 1.0,
-            "title": "Sequence",
-            "type": "integer"
+          "callProviderMetadata": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Callprovidermetadata"
           },
-          "turn_id": {
-            "format": "uuid",
-            "title": "Turn Id",
+          "input": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input"
+          },
+          "providerExecuted": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Providerexecuted"
+          },
+          "state": {
+            "const": "approval-responded",
+            "default": "approval-responded",
+            "title": "State",
             "type": "string"
           },
-          "version": {
-            "const": 4,
-            "default": 4,
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "turn_id",
-          "sequence",
-          "event"
-        ],
-        "title": "TurnEvent",
-        "type": "object"
-      },
-      "TurnFailed": {
-        "additionalProperties": false,
-        "properties": {
-          "code": {
-            "title": "Code",
-            "type": "string"
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
           },
-          "message": {
-            "title": "Message",
+          "toolCallId": {
+            "title": "Toolcallid",
             "type": "string"
-          },
-          "type": {
-            "const": "turn_failed",
-            "default": "turn_failed",
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "code",
-          "message"
-        ],
-        "title": "TurnFailed",
-        "type": "object"
-      },
-      "TurnSnapshot": {
-        "additionalProperties": false,
-        "properties": {
-          "turn": {
-            "$ref": "#/components/schemas/Turn"
           },
           "type": {
-            "const": "turn_snapshot",
-            "default": "turn_snapshot",
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "turn"
-        ],
-        "title": "TurnSnapshot",
-        "type": "object"
-      },
-      "TurnStarted": {
-        "additionalProperties": false,
-        "properties": {
-          "turn": {
-            "$ref": "#/components/schemas/Turn"
-          },
-          "type": {
-            "const": "turn_started",
-            "default": "turn_started",
+            "pattern": "^tool-",
             "title": "Type",
             "type": "string"
           }
         },
         "required": [
-          "turn"
+          "type",
+          "toolCallId"
         ],
-        "title": "TurnStarted",
+        "title": "ToolApprovalRespondedPart",
         "type": "object"
       },
-      "UserMessageItem": {
+      "ToolInputAvailablePart": {
         "additionalProperties": false,
+        "description": "Tool part in input-available state.",
         "properties": {
-          "id": {
-            "format": "uuid",
-            "title": "Id",
+          "approval": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ToolApprovalRequested"
+              },
+              {
+                "$ref": "#/components/schemas/ToolApprovalResponded"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval"
+          },
+          "callProviderMetadata": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Callprovidermetadata"
+          },
+          "input": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input"
+          },
+          "providerExecuted": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Providerexecuted"
+          },
+          "state": {
+            "const": "input-available",
+            "default": "input-available",
+            "title": "State",
             "type": "string"
           },
-          "kind": {
-            "const": "user_message",
-            "default": "user_message",
-            "title": "Kind",
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "toolCallId": {
+            "title": "Toolcallid",
             "type": "string"
           },
-          "text": {
-            "title": "Text",
+          "type": {
+            "pattern": "^tool-",
+            "title": "Type",
             "type": "string"
           }
         },
         "required": [
-          "id",
-          "text"
+          "type",
+          "toolCallId"
         ],
-        "title": "UserMessageItem",
+        "title": "ToolInputAvailablePart",
+        "type": "object"
+      },
+      "ToolInputStreamingPart": {
+        "additionalProperties": false,
+        "description": "Tool part in input-streaming state.",
+        "properties": {
+          "approval": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ToolApprovalRequested"
+              },
+              {
+                "$ref": "#/components/schemas/ToolApprovalResponded"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval"
+          },
+          "callProviderMetadata": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Callprovidermetadata"
+          },
+          "input": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input"
+          },
+          "inputEncoding": {
+            "anyOf": [
+              {
+                "enum": [
+                  "json",
+                  "text"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inputencoding"
+          },
+          "providerExecuted": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Providerexecuted"
+          },
+          "rawInput": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rawinput"
+          },
+          "state": {
+            "const": "input-streaming",
+            "default": "input-streaming",
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "toolCallId": {
+            "title": "Toolcallid",
+            "type": "string"
+          },
+          "type": {
+            "pattern": "^tool-",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "toolCallId"
+        ],
+        "title": "ToolInputStreamingPart",
+        "type": "object"
+      },
+      "ToolOutputAvailablePart": {
+        "additionalProperties": false,
+        "description": "Tool part in output-available state.",
+        "properties": {
+          "approval": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ToolApprovalRequested"
+              },
+              {
+                "$ref": "#/components/schemas/ToolApprovalResponded"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval"
+          },
+          "callProviderMetadata": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Callprovidermetadata"
+          },
+          "input": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input"
+          },
+          "output": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output"
+          },
+          "preliminary": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preliminary"
+          },
+          "providerExecuted": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Providerexecuted"
+          },
+          "resultProviderMetadata": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resultprovidermetadata"
+          },
+          "state": {
+            "const": "output-available",
+            "default": "output-available",
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "toolCallId": {
+            "title": "Toolcallid",
+            "type": "string"
+          },
+          "type": {
+            "pattern": "^tool-",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "toolCallId"
+        ],
+        "title": "ToolOutputAvailablePart",
+        "type": "object"
+      },
+      "ToolOutputDeniedPart": {
+        "additionalProperties": false,
+        "description": "Tool part in output-denied state (tool was denied, terminal state).",
+        "properties": {
+          "approval": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ToolApprovalRequested"
+              },
+              {
+                "$ref": "#/components/schemas/ToolApprovalResponded"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval"
+          },
+          "callProviderMetadata": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Callprovidermetadata"
+          },
+          "input": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input"
+          },
+          "providerExecuted": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Providerexecuted"
+          },
+          "state": {
+            "const": "output-denied",
+            "default": "output-denied",
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "toolCallId": {
+            "title": "Toolcallid",
+            "type": "string"
+          },
+          "type": {
+            "pattern": "^tool-",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "toolCallId"
+        ],
+        "title": "ToolOutputDeniedPart",
+        "type": "object"
+      },
+      "ToolOutputErrorPart": {
+        "additionalProperties": false,
+        "description": "Tool part in output-error state.",
+        "properties": {
+          "approval": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ToolApprovalRequested"
+              },
+              {
+                "$ref": "#/components/schemas/ToolApprovalResponded"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval"
+          },
+          "callProviderMetadata": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Callprovidermetadata"
+          },
+          "errorText": {
+            "title": "Errortext",
+            "type": "string"
+          },
+          "input": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input"
+          },
+          "providerExecuted": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Providerexecuted"
+          },
+          "rawInput": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rawinput"
+          },
+          "resultProviderMetadata": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resultprovidermetadata"
+          },
+          "state": {
+            "const": "output-error",
+            "default": "output-error",
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "toolCallId": {
+            "title": "Toolcallid",
+            "type": "string"
+          },
+          "type": {
+            "pattern": "^tool-",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "toolCallId",
+          "errorText"
+        ],
+        "title": "ToolOutputErrorPart",
         "type": "object"
       },
       "VideoResponse": {
@@ -2239,11 +3667,19 @@
             "content": {
               "text/event-stream": {
                 "schema": {
-                  "$ref": "#/components/schemas/TurnEvent"
+                  "type": "string"
                 }
               }
             },
-            "description": "每个 SSE data 字段为一个 TurnEvent，轮次终态后关闭"
+            "description": "AI SDK UI Message Stream v1，重发后重新获取会话历史",
+            "headers": {
+              "X-Session-Id": {
+                "schema": {
+                  "format": "uuid",
+                  "type": "string"
+                }
+              }
+            }
           },
           "400": {
             "content": {
@@ -2337,6 +3773,127 @@
           }
         },
         "summary": "Ask",
+        "tags": [
+          "qa"
+        ]
+      }
+    },
+    "/api/v1/qa/runs/stop": {
+      "post": {
+        "operationId": "stopQuestionRun",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StopRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiEnvelope_NoneType_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Stop",
         "tags": [
           "qa"
         ]
@@ -2700,127 +4257,6 @@
           }
         },
         "summary": "Sessions",
-        "tags": [
-          "qa"
-        ]
-      }
-    },
-    "/api/v1/qa/turns/stop": {
-      "post": {
-        "operationId": "stopQuestionTurn",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/StopTurnRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiEnvelope_Turn_"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Request Entity Too Large"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Service Unavailable"
-          }
-        },
-        "summary": "Stop",
         "tags": [
           "qa"
         ]

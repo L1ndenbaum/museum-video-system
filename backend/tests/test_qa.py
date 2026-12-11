@@ -1,27 +1,22 @@
-import asyncio
 import json
-import re
-from contextlib import aclosing
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
+import pytest
 from fastapi.testclient import TestClient
-from pydantic_ai.messages import ToolReturnPart
+from pydantic_ai.messages import ModelRequest, ToolReturnPart
 from pydantic_ai.models.function import DeltaThinkingPart, DeltaToolCall, FunctionModel
 from starlette.applications import Starlette
-from starlette.requests import Request
 from starlette.routing import Route
 from uuid6 import uuid7
 
 from museum.modules.analysis.contracts import SearchSegmentsResponse, SegmentHit
-from museum.modules.qa.contracts import AskQuestionRequest
+from museum.modules.qa.context import ui_messages
 from museum.modules.qa.history import StartedQuestion
-from museum.modules.qa.routes import ask
+from museum.modules.qa.models import Run
 from museum.modules.qa.service import QuestionService, build_agent
-from museum.shared.agent.events import TurnEvent, TurnFailed
-from museum.shared.agent.items import AgentMessageItem, UserMessageItem
-from museum.shared.agent.session import Session
-from museum.shared.agent.turn import Turn
+from museum.modules.qa.stream import QuestionResponse
 from museum.shared.http.contracts import AppError
 
 
@@ -32,11 +27,10 @@ def search_step(query):
     )
 
 
-def question_service(search, *answers, on_request=lambda messages: None):
+def question_service(search, *answers):
     steps = iter((search_step("青铜器"), *answers))
 
-    async def stream(messages, _info):
-        on_request(messages)
+    async def stream(_messages, _info):
         start, end = next(steps)
         yield start
         yield end
@@ -44,26 +38,21 @@ def question_service(search, *answers, on_request=lambda messages: None):
     return QuestionService(build_agent(FunctionModel(stream_function=stream)), search)
 
 
-def question_turn():
-    return Turn(
-        id=uuid7(),
-        session_id=uuid7(),
-        status="running",
-        items=[UserMessageItem(id=uuid7(), text="介绍了什么？")],
-    )
-
-
 def read_events(service):
-    turn = question_turn()
-    history = AsyncMock()
-    history.start.return_value = StartedQuestion(turn, [], True)
-    request = Request({"type": "http", "headers": [(b"x-user-id", str(uuid4()).encode())]})
-    response = asyncio.run(
-        ask(AskQuestionRequest(question="介绍了什么？", turn_id=turn.id), request, service, history)
-    )
+    start = StartedQuestion(uuid7(), uuid7(), [ModelRequest.user_text_prompt("介绍了什么？")])
+    history = SimpleNamespace(active={}, save=AsyncMock(return_value=True))
+    response = QuestionResponse(uuid4(), start, history, service)
     with TestClient(Starlette(routes=[Route("/", lambda _request: response)])) as client:
-        frames = re.findall(r"^data: (.+)$", client.get("/").text, re.MULTILINE)
-    return list(map(TurnEvent.model_validate_json, frames))
+        result = client.get("/")
+    assert result.headers["x-session-id"] == str(start.session_id)
+    assert result.headers["x-vercel-ai-ui-message-stream"] == "v1"
+    assert result.text.endswith("data: [DONE]\n\n")
+    _, _, added, status, error = history.save.await_args.args
+    row = Run(id=start.run_id, status=status, error=error)
+    user, answer = ui_messages(row, start.history + list(added))
+    assert user.parts[0].text == "介绍了什么？"
+    assert str(start.run_id) == answer.id
+    return result.text, answer, added
 
 
 def test_retry_replaces_draft_and_publishes_only_verified_citations():
@@ -80,91 +69,62 @@ def test_retry_replaces_draft_and_publishes_only_verified_citations():
     )
     other = hit.model_copy(update={"id": uuid4()})
     search = AsyncMock(return_value=SearchSegmentsResponse(items=[other, hit]))
-    frames = read_events(
+    stream, answer, added = read_events(
         question_service(
             search,
             ("无效草稿", " [片段 3](#source-3)"),
             ("失蜡法", " [片段 2](#source-2)"),
         )
     )
-    events = list(map(lambda f: f.event, frames))
-    drafts = list(
-        filter(
-            lambda e: (
-                e.type == "item_updated"
-                and e.item.kind == "agent_message"
-                and e.item.status == "draft"
-            ),
-            events,
-        )
-    )
-    assert list(map(lambda e: e.item.text, drafts)) == ["无效草稿", "", "失蜡法"]
-    assert drafts[0].item.id == drafts[-1].item.id == events[-2].item.id
-    search_item = events[3].item
-    assert search_item.arguments == {"query": "青铜器"}
-    assert len(json.loads(search_item.result_text)) == 2
-    final = events[-2].item
-    assert final.status == "completed"
-    assert final.text == "失蜡法 [片段 2](#source-2)"
-    assert events[-1].type == "turn_completed"
-    assert list(map(lambda f: f.sequence, frames)) == list(range(1, len(frames) + 1))
+    assert '"type":"data-model-response-rejected"' in stream
+    assert '"type":"tool-output-available"' in stream
+    assert '"type":"finish"' in stream
+    assert answer.metadata.status == "completed"
+    tool, body = answer.parts
+    assert tool.output[1]["segment_id"] == str(hit.id)
+    assert body.text == "失蜡法 [片段 2](#source-2)"
+    assert isinstance(added[1].parts[0], ToolReturnPart)
+    assert added[2].text == "无效草稿 [片段 3](#source-3)"
     search.assert_awaited_once()
 
 
-def test_exhausted_citation_retry_ends_with_failure():
+def test_exhausted_citation_retry_hides_all_rejected_answers():
     answer = ("无依据", " [片段 1](#source-1)")
-    frames = read_events(
+    stream, message, _ = read_events(
         question_service(AsyncMock(return_value=SearchSegmentsResponse(items=[])), answer, answer)
     )
-    assert frames[-1].event == TurnFailed(code="QA_UNAVAILABLE", message="暂时无法生成回答，请重试")
+    assert '"type":"error"' in stream
+    assert message.metadata.error.code == "QA_UNAVAILABLE"
+    assert "无依据" not in message.model_dump_json()
 
 
 def test_answer_after_empty_lookup_can_explain_missing_evidence_without_links():
-    frames = read_events(
+    _, answer, _ = read_events(
         question_service(
             AsyncMock(return_value=SearchSegmentsResponse(items=[])),
             ("馆藏中", "未找到这段讲解。"),
         )
     )
-    assert frames[-2].event.item.text == "馆藏中未找到这段讲解。"
-    assert frames[-1].event.type == "turn_completed"
+    assert answer.parts[-1].text == "馆藏中未找到这段讲解。"
 
 
-def test_search_failure_preserves_public_error():
-    frames = read_events(
-        question_service(
-            AsyncMock(side_effect=AppError("SEARCH_MODEL_UNAVAILABLE", "检索失败", 503))
-        )
-    )
-    tool = frames[-2].event.item
-    assert (tool.status, tool.error.code, tool.result_text) == (
-        "failed",
-        "SEARCH_MODEL_UNAVAILABLE",
-        None,
-    )
-    assert frames[-1].event == TurnFailed(code="SEARCH_MODEL_UNAVAILABLE", message="检索失败")
-
-
-def test_closing_stream_cancels_in_flight_search():
-    async def verify():
-        started, cancelled = asyncio.Event(), asyncio.Event()
-
-        async def search(_query):
-            started.set()
-            try:
-                await asyncio.Event().wait()
-            finally:
-                cancelled.set()
-
-        async with asyncio.timeout(5):
-            async with aclosing(question_service(search).stream(question_turn(), [])) as frames:
-                await anext(frames)
-                await anext(frames)
-                await anext(frames)
-                await started.wait()
-            await cancelled.wait()
-
-    asyncio.run(verify())
+@pytest.mark.parametrize(
+    ("failure", "code", "message"),
+    [
+        (
+            AppError("SEARCH_MODEL_UNAVAILABLE", "检索失败", 503),
+            "SEARCH_MODEL_UNAVAILABLE",
+            "检索失败",
+        ),
+        (RuntimeError("secret credentials"), "QA_UNAVAILABLE", "暂时无法生成回答，请重试"),
+    ],
+)
+def test_search_failure_only_reports_public_error(failure, code, message):
+    stream, answer, _ = read_events(question_service(AsyncMock(side_effect=failure)))
+    assert "secret credentials" not in stream + answer.model_dump_json()
+    assert message in stream
+    assert answer.metadata.status == "failed"
+    assert answer.metadata.error.code == code
 
 
 def test_plain_answer_streams_without_search_or_citations():
@@ -175,118 +135,11 @@ def test_plain_answer_streams_without_search_or_citations():
         yield "回答"
 
     search = AsyncMock()
-    frames = read_events(
+    stream, answer, _ = read_events(
         QuestionService(build_agent(FunctionModel(stream_function=respond)), search)
     )
-    events = list(map(lambda f: f.event, frames))
-    thought = events[2].item
-    assert (thought.kind, thought.text, thought.status) == ("reasoning", "甲", "draft")
-    assert (events[3].item_id, events[3].text) == (thought.id, "乙")
-    assert events[4].item == thought.model_copy(update={"text": "甲乙", "status": "completed"})
-    assert events[-2].item == AgentMessageItem(
-        id=events[-2].item.id, status="completed", text="直接回答"
-    )
+    assert '"type":"reasoning-delta"' in stream
+    assert '"type":"text-delta"' in stream
+    assert answer.parts[0].text == "甲乙"
+    assert answer.parts[1].text == "直接回答"
     search.assert_not_awaited()
-
-
-def test_turn_round_trip_preserves_model_tool_results_and_only_selected_citations():
-    first = SegmentHit(
-        id=uuid4(),
-        video_id=uuid4(),
-        filename="片.mp4",
-        start_ms=0,
-        end_ms=30000,
-        summary="",
-        transcript="",
-        category="展览",
-        tags=[],
-    )
-    second = first.model_copy(update={"id": uuid4(), "start_ms": 30000, "end_ms": 46000})
-    search = AsyncMock(
-        side_effect=[
-            SearchSegmentsResponse(items=[first]),
-            SearchSegmentsResponse(items=[second, first]),
-        ]
-    )
-    requests = []
-    frames = read_events(
-        question_service(
-            search,
-            search_step("铸造"),
-            search_step("青铜器"),
-            search_step("铸造"),
-            ("工艺", " [片段 2](#source-2)"),
-            on_request=requests.append,
-        )
-    )
-    assert search.await_count == 2
-    updates = filter(lambda e: e.type == "item_updated", map(lambda f: f.event, frames))
-    snapshots = dict(map(lambda update: (update.item.id, update.item), updates))
-    turn = Turn(
-        id=frames[0].turn_id,
-        session_id=frames[0].event.turn.session_id,
-        status="completed",
-        items=list(snapshots.values()),
-    )
-    restored = Turn.model_validate_json(turn.model_dump_json())
-    session = Session(id=restored.session_id, turns=[restored])
-    assert Session.model_validate_json(session.model_dump_json()).turns[0].items == restored.items
-    question, initial, revised, repeat_initial, repeat_revised, answer = restored.items
-    assert (question.kind, question.text) == ("user_message", "介绍了什么？")
-    assert (initial.arguments, revised.arguments) == ({"query": "青铜器"}, {"query": "铸造"})
-    assert (repeat_initial.result_text, repeat_revised.result_text) == (
-        initial.result_text,
-        revised.result_text,
-    )
-    model_returns = list(
-        filter(lambda part: isinstance(part, ToolReturnPart), requests[-1][-1].parts)
-    )
-    assert (repeat_revised.tool_call_id, repeat_revised.result_text) == (
-        model_returns[0].tool_call_id,
-        model_returns[0].model_response_str(),
-    )
-    assert json.loads(initial.result_text)[0]["segment_id"] == str(first.id)
-    candidates = json.loads(revised.result_text)
-    cited, uncited = candidates
-    assert (cited["source"], uncited["source"], uncited["segment_id"]) == (2, 1, str(first.id))
-    assert answer.text == "工艺 [片段 2](#source-2)"
-    reference = second
-    assert (cited["segment_id"], cited["start_ms"], cited["end_ms"]) == (
-        str(reference.id),
-        reference.start_ms,
-        reference.end_ms,
-    )
-
-
-def test_model_can_search_and_return_plain_text():
-    search = AsyncMock(return_value=SearchSegmentsResponse(items=[]))
-    outputs = iter(
-        (
-            {1: DeltaToolCall(name="search_segments", json_args='{"query":"蜡模"}')},
-            "还可以换个词试试。",
-        )
-    )
-
-    async def respond(_messages, _info):
-        yield {0: DeltaThinkingPart(content="一段思考")}
-        yield next(outputs)
-
-    frames = read_events(
-        QuestionService(build_agent(FunctionModel(stream_function=respond)), search)
-    )
-    thoughts = list(
-        filter(
-            lambda f: (
-                f.event.type == "item_updated"
-                and f.event.item.kind == "reasoning"
-                and f.event.item.status == "completed"
-            ),
-            frames,
-        )
-    )
-    assert len(thoughts) == 2
-    assert thoughts[0].event.item.id != thoughts[1].event.item.id
-    search.assert_awaited_once()
-    assert frames[-2].event.item == AgentMessageItem(
-        id=frames[-2].event.item.id, status="completed", text="还可以换个词试试。"
-    )
