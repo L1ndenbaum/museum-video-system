@@ -4,7 +4,6 @@ import {
   flattenEnvelopeResponse,
   http as sdkHttp,
   type HttpRequestOptions,
-  type SseOptions,
 } from "@stellarmesh/sdk";
 
 import { loginLocation, sessionChangeKey } from "@/shared/lib/session";
@@ -33,13 +32,22 @@ const client = sdkHttp
       : undefined;
   });
 
+// AI SDK 需要原始 Response 解析流，仍沿用工作台的登录失效与跨标签页账号切换处理。
+export async function streamFetch(input: RequestInfo | URL, init?: RequestInit) {
+  const requestedAt = epoch;
+  const response = await fetch(input, { ...init, credentials: "include" });
+  if (requestedAt !== epoch) throw new Error("登录账号已切换");
+  if (response.status === 401) window.location.replace(loginLocation());
+  if (!response.ok) {
+    const body: unknown = await response.json().catch(() => null);
+    if (body && typeof body === "object" && "message" in body && typeof body.message === "string")
+      throw new Error(body.message);
+    throw new Error("暂时无法生成回答，请重试");
+  }
+  return response;
+}
+
 export const http = {
-  sse: {
-    post<TBody>(url: string) {
-      const request = client.sse.post<unknown>(url);
-      return ({ body }: { body: TBody }, options?: SseOptions) => request(body, options);
-    },
-  },
   post<TRequest, TResponse>(url: string) {
     const request = client.post<unknown, TResponse>(url);
     // SDK 接受裸 DTO；项目只在调用侧提供 { body } 结构，不改变 HTTP 请求体。

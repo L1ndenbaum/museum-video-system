@@ -1,19 +1,14 @@
-import type { SegmentHit, ToolCallItem } from "@/shared/api/generated";
+import type { ToolUIPart } from "ai";
+import type { SegmentHit } from "@/shared/api/generated";
 
 export type PlayableSegment = Pick<
   SegmentHit,
   "id" | "filename" | "start_ms" | "end_ms" | "category" | "summary" | "transcript"
 >;
 
-export function searchResults(item: ToolCallItem): (PlayableSegment & { source: number })[] | null {
-  if (item.name !== "search_segments" || item.status !== "completed" || !item.result_text)
-    return null;
-  let hits: unknown;
-  try {
-    hits = JSON.parse(item.result_text);
-  } catch {
-    return null;
-  }
+export function searchResults(item: ToolUIPart): (PlayableSegment & { source: number })[] | null {
+  if (item.type !== "tool-search_segments" || item.state !== "output-available") return null;
+  const hits = item.output;
   if (!Array.isArray(hits)) return null;
   return hits.flatMap((hit) => {
     if (

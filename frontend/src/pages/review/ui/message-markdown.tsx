@@ -1,7 +1,7 @@
 import { cjk } from "@streamdown/cjk";
 import { createContext, useContext, useMemo, type ComponentProps } from "react";
 import { Streamdown, defaultRehypePlugins, type Components, type ExtraProps } from "streamdown";
-import type { AgentItem } from "@/shared/api/generated";
+import type { ToolUIPart } from "ai";
 import { searchResults, type PlayableSegment } from "../model/search-results";
 import { ClipButton } from "./clip-button";
 
@@ -31,21 +31,19 @@ const components = {
 type Props = {
   text: string;
   streaming?: boolean;
-  playback?: { items: AgentItem[]; onPlay: Citations["onPlay"] };
+  playback?: { tools: ToolUIPart[]; onPlay: Citations["onPlay"] };
 };
 
 export default function MessageMarkdown({ text, streaming = false, playback }: Props) {
-  const { items, onPlay } = playback ?? {};
+  const { tools, onPlay } = playback ?? {};
   const citations = useMemo(() => {
-    if (!items || !onPlay) return null;
+    if (!tools || !onPlay) return null;
     const sources = new Map<string, PlayableSegment>();
-    for (const item of items) {
-      if (item.kind === "tool_call") {
-        for (const hit of searchResults(item) ?? []) sources.set(String(hit.source), hit);
-      }
+    for (const tool of tools) {
+      for (const hit of searchResults(tool) ?? []) sources.set(String(hit.source), hit);
     }
     return { sources, onPlay };
-  }, [items, onPlay]);
+  }, [tools, onPlay]);
   return (
     <CitationContext.Provider value={citations}>
       <Streamdown

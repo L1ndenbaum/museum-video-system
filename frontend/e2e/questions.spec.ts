@@ -1,47 +1,52 @@
-import { expect, test, type Page } from "@playwright/test";
-import type { AgentEvent, Turn, TurnEvent } from "../src/shared/api/generated";
+import { expect, test, type Page, type Route } from "@playwright/test";
+import type { UIMessage, UIMessageChunk } from "ai";
+import type { AskQuestionRequest, RunMetadata } from "../src/shared/api/generated";
 
-const turnId = "87f83a08-aa65-48b3-8c20-587975161796";
-const answerId = "5ac3d106-0358-4a61-941e-efc49ede5199";
-const reasonId = "650edd9b-2e91-4999-9fc4-6932c87cc682";
+const sessionId = "01938ab2-571b-7268-9341-c42245378861";
 const question = "这段讲解介绍了什么？";
 
-function frame(sequence: number, event: AgentEvent) {
-  const value: TurnEvent = {
-    turn_id: turnId,
-    version: 4,
-    sequence,
-    event,
-  };
-  return `id: ${sequence}\nevent: turn_event\ndata: ${JSON.stringify(value)}\n\n`;
+function frame(chunk: UIMessageChunk) {
+  return "data: " + JSON.stringify(chunk) + "\n\n";
 }
 
-const started =
-  frame(1, {
-    type: "turn_started",
-    turn: {
-      version: 4,
-      id: turnId,
-      session_id: "8231eab2-571b-4268-9341-c42245378861",
-      items: [],
-      status: "running",
-    },
-  }) +
-  frame(2, {
-    type: "item_updated",
-    item: { id: "e9df48f1-14f1-424c-ac6c-b045e128bd62", kind: "user_message", text: question },
-  });
-const draft = frame(3, {
-  type: "item_updated",
-  item: { id: answerId, kind: "agent_message", status: "draft", text: "" },
-});
-const delta = frame(4, {
-  type: "item_delta",
-  item_id: answerId,
-  text: "未经校验的草稿",
-});
+const started = frame({ type: "start", messageId: "run-id" }) + frame({ type: "start-step" });
+const finished = frame({ type: "finish-step" }) + frame({ type: "finish" }) + "data: [DONE]\n\n";
+function text(value: string) {
+  return (
+    frame({ type: "text-start", id: "answer" }) +
+    frame({ type: "text-delta", id: "answer", delta: value }) +
+    frame({ type: "text-end", id: "answer" })
+  );
+}
 
-async function mockAccount(page: Page) {
+function stream(route: Route, content: string) {
+  const { run_id } = route.request().postDataJSON() as AskQuestionRequest;
+  return route.fulfill({
+    contentType: "text/event-stream",
+    headers: { "X-Session-Id": sessionId, "x-vercel-ai-ui-message-stream": "v1" },
+    body: content.replaceAll("run-id", run_id),
+  });
+}
+
+type Message = UIMessage<RunMetadata>;
+
+function pair(
+  body: AskQuestionRequest,
+  parts: Message["parts"],
+  metadata: RunMetadata = { status: "completed" },
+): Message[] {
+  return [
+    {
+      id: "user-" + body.run_id,
+      role: "user",
+      metadata,
+      parts: [{ type: "text", text: body.question }],
+    },
+    { id: body.run_id, role: "assistant", metadata, parts },
+  ];
+}
+
+async function mockAccount(page: Page, messages: Message[] = []) {
   await page.route("**/api/v1/qa/sessions/list", (route) =>
     route.fulfill({
       json: { code: "SUCCESS", message: "", data: { items: [], next_cursor: null } },
@@ -49,7 +54,7 @@ async function mockAccount(page: Page) {
   );
   await page.route("**/api/v1/qa/sessions/history", (route) =>
     route.fulfill({
-      json: { code: "SUCCESS", message: "", data: { turns: [], next_before: null } },
+      json: { code: "SUCCESS", message: "", data: { messages, next_before: null } },
     }),
   );
   await page.route("**/api/v1/auth/me", (route) =>
@@ -63,40 +68,48 @@ async function mockAccount(page: Page) {
   );
 }
 
-async function openQuestion(page: Page, body: string) {
-  await mockAccount(page);
-  await page.route("**/api/v1/qa/ask/stream", (route) =>
-    route.fulfill({
-      contentType: "text/event-stream",
-      body: body.replaceAll(turnId, route.request().postDataJSON().turn_id),
-    }),
-  );
+async function openQuestion(page: Page) {
   await page.goto("/workbench/review");
   await page.getByLabel("馆藏问题").fill(question);
   await page.getByRole("button", { name: "提问", exact: true }).click();
 }
 
-test("缺失终态时显示中断并撤下未校验草稿", async ({ page }) => {
-  await openQuestion(page, started + draft + delta);
+test("断流后撤下草稿并通过同一标识恢复已提交的问题", async ({ page }) => {
+  const messages: Message[] = [];
+  await mockAccount(page, messages);
+  await page.route("**/api/v1/qa/ask/stream", (route) =>
+    stream(route, started + text("未经校验的草稿")),
+  );
+  const pending = page.waitForRequest("**/api/v1/qa/ask/stream");
+  await openQuestion(page);
+  const body = (await pending).postDataJSON();
   await expect(page.getByRole("alert")).toContainText("连接已中断");
   await expect(page.getByText("未经校验的草稿")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "重新提问" })).toBeEnabled();
-});
-
-test("序号跳跃时拒绝残缺的回答", async ({ page }) => {
-  await openQuestion(page, started + delta);
-  await expect(page.getByRole("alert")).toContainText("问答事件不完整");
+  messages.push(...pair(body, [{ type: "text", text: "已保存的回答" }]));
+  await page.route("**/api/v1/qa/ask/stream", (route) => stream(route, "data: [DONE]\n\n"));
+  const retry = page.waitForRequest("**/api/v1/qa/ask/stream");
+  await page.getByRole("button", { name: "重新提问" }).click();
+  expect((await retry).postDataJSON()).toEqual(body);
+  await expect(page.getByText("已保存的回答")).toBeVisible();
+  await expect(page.getByLabel("我的提问")).toHaveCount(1);
 });
 
 test("重试后的空回答替换原草稿，后续请求沿用同一会话", async ({ page }) => {
-  const empty = frame(5, {
-    type: "item_updated",
-    item: { kind: "agent_message", id: answerId, status: "completed", text: "" },
+  const messages: Message[] = [];
+  await mockAccount(page, messages);
+  await page.route("**/api/v1/qa/ask/stream", (route) => {
+    messages.push(...pair(route.request().postDataJSON(), [{ type: "text", text: "" }]));
+    return stream(
+      route,
+      started +
+        text("未经校验的草稿") +
+        frame({ type: "data-model-response-rejected", data: { outcome: "retried" } }) +
+        frame({ type: "finish-step" }) +
+        frame({ type: "start-step" }) +
+        finished,
+    );
   });
-  await openQuestion(
-    page,
-    started + draft + delta + delta + empty + frame(6, { type: "turn_completed" }),
-  );
+  await openQuestion(page);
   await expect(page.getByText(/现有视频片段不足/)).toBeVisible();
   await expect(page.getByText("未经校验的草稿")).toHaveCount(0);
   const composer = page.getByLabel("馆藏问题");
@@ -109,43 +122,67 @@ test("重试后的空回答替换原草稿，后续请求沿用同一会话", as
   await expect(composer).toHaveValue("接着问一个问题\nQ2");
   const pending = page.waitForRequest("**/api/v1/qa/ask/stream");
   await composer.press("Enter");
-  expect((await pending).postDataJSON()).toMatchObject({
+  expect((await pending).postDataJSON()).toEqual({
     question: "接着问一个问题\nQ2",
-    session_id: "8231eab2-571b-4268-9341-c42245378861",
-    turn_id: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-7/),
+    session_id: sessionId,
+    run_id: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-7/),
   });
   await expect(page.getByText(/现有视频片段不足/)).toHaveCount(2);
 });
 
-test("思考和正文独立更新，普通回答可以直接完成", async ({ page }) => {
-  const thought = frame(3, {
-    type: "item_updated",
-    item: { id: reasonId, kind: "reasoning", text: "核对", status: "draft" },
+test("思考和正文独立更新，服务端确认前仅显示草稿", async ({ page }) => {
+  const thought = "核对**问题**";
+  const answer = "请说明**画面、展品或讲解**。";
+  const messages: Message[] = [];
+  await mockAccount(page, messages);
+  let release!: () => void;
+  const saved = new Promise<void>((resolve) => {
+    release = resolve;
   });
-  const more = frame(4, { type: "item_delta", item_id: reasonId, text: "问题" });
-  const settled = frame(5, {
-    type: "item_updated",
-    item: { id: reasonId, kind: "reasoning", text: "核对**问题**", status: "completed" },
+  await page.route("**/api/v1/qa/sessions/history", async (route) => {
+    await saved;
+    await route.fallback();
   });
-  const plain = frame(6, {
-    type: "item_updated",
-    item: {
-      id: answerId,
-      kind: "agent_message",
-      text: "可以按**「画面、展品或讲解」**查找。",
-      status: "completed",
-    },
+  await page.route("**/api/v1/qa/ask/stream", (route) => {
+    messages.push(
+      ...pair(route.request().postDataJSON(), [
+        { type: "reasoning", text: thought },
+        { type: "text", text: answer },
+      ]),
+    );
+    return stream(
+      route,
+      started +
+        frame({ type: "reasoning-start", id: "r" }) +
+        frame({ type: "reasoning-delta", id: "r", delta: thought }) +
+        frame({ type: "reasoning-end", id: "r" }) +
+        text(answer) +
+        finished,
+    );
   });
-  await openQuestion(
-    page,
-    started + thought + more + settled + plain + frame(7, { type: "turn_completed" }),
-  );
+  await openQuestion(page);
+  await expect(page.getByText("正在整理回答")).toBeVisible();
   await expect(page.getByRole("strong").filter({ hasText: "画面、展品或讲解" })).toBeVisible();
-  await expect(page.getByRole("list", { name: "引用片段" })).toHaveCount(0);
   await page.getByText("模型思考", { exact: true }).click();
   await expect(page.locator("details strong")).toHaveText("问题");
+  release();
+  await expect(page.getByText("馆藏回答", { exact: true })).toBeVisible();
 });
 
+test("刷新后可以停止仍在运行的回答", async ({ page }) => {
+  const body = { question, run_id: "01938ab2-571b-7268-9341-c42245378862", session_id: sessionId };
+  const messages = pair(body, [], { status: "running" });
+  await mockAccount(page, messages);
+  await page.route("**/api/v1/qa/runs/stop", (route) => {
+    messages.splice(0, 2, ...pair(body, [], { status: "stopped" }));
+    return route.fulfill({ json: { code: "SUCCESS", message: "", data: null } });
+  });
+  await page.goto("/workbench/review?session=" + sessionId);
+  const pending = page.waitForRequest("**/api/v1/qa/runs/stop");
+  await page.getByRole("button", { name: "停止回答" }).click();
+  expect((await pending).postDataJSON()).toEqual({ run_id: body.run_id, session_id: sessionId });
+  await expect(page.getByText("已停止回答")).toBeVisible();
+});
 test("检索步骤读取工具结果，点击引用按片段 ID 请求播放", async ({ page }) => {
   const hit = {
     segment_id: "57e25a6e-0939-4939-a13b-6509a8b91ab2",
@@ -158,30 +195,19 @@ test("检索步骤读取工具结果，点击引用按片段 ID 请求播放", a
     transcript: "讲解蜡模",
     summary: "制作蜡模",
   };
-  const tool = {
-    id: "02c3024c-abb8-49b3-b087-8684d68cf444",
-    kind: "tool_call",
-    name: "search_segments",
-    tool_call_id: "call-search",
-    arguments: { query: "制作蜡模" },
-  } as const;
-  const searching = frame(3, { type: "item_updated", item: { ...tool, status: "running" } });
-  const found = frame(4, {
-    type: "item_updated",
-    item: {
-      ...tool,
-      status: "completed",
-      result_text: JSON.stringify([
-        {
-          ...hit,
-          source: 1,
-          segment_id: "a94d71b9-8cec-40f5-af85-3da801bcee24",
-          filename: "未引用.mp4",
-        },
-        hit,
-      ]),
+  const output = [
+    {
+      ...hit,
+      source: 1,
+      segment_id: "a94d71b9-8cec-40f5-af85-3da801bcee24",
+      filename: "未引用.mp4",
     },
-  });
+    hit,
+  ];
+  const input = { query: "制作蜡模" };
+  const toolCallId = "call-search";
+  const messages: Message[] = [];
+  await mockAccount(page, messages);
   const answerText = [
     "### 片段说明",
     "- **蜡模**见[制作蜡模](#source-2)。",
@@ -189,10 +215,6 @@ test("检索步骤读取工具结果，点击引用按片段 ID 请求播放", a
     "[未知来源](#source-99) · [外部说明](https://example.org/) · ![展品配图](https://example.org/example.png)",
     '<button type="button">原始 HTML</button>',
   ].join("\n\n");
-  const answer = frame(5, {
-    type: "item_updated",
-    item: { id: answerId, kind: "agent_message", status: "completed", text: answerText },
-  });
   await page.route("**/api/v1/segments/playback", (route) =>
     route.fulfill({
       json: {
@@ -202,10 +224,26 @@ test("检索步骤读取工具结果，点击引用按片段 ID 请求播放", a
       },
     }),
   );
-  await openQuestion(
-    page,
-    started + searching + found + answer + frame(6, { type: "turn_completed" }),
-  );
+  await page.route("**/api/v1/qa/ask/stream", (route) => {
+    messages.push(
+      ...pair(route.request().postDataJSON(), [
+        { type: "tool-search_segments", state: "output-available", toolCallId, input, output },
+        { type: "text", text: answerText },
+      ]),
+    );
+    return stream(
+      route,
+      started +
+        frame({ type: "tool-input-available", toolName: "search_segments", toolCallId, input }) +
+        frame({ type: "tool-output-available", toolCallId, output }) +
+        frame({ type: "finish-step" }) +
+        frame({ type: "start-step" }) +
+        text(answerText) +
+        finished,
+    );
+  });
+  await openQuestion(page);
+  await expect(page.getByText("馆藏回答", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "找到 2 个候选片段" }).click();
   const candidates = page.getByRole("list", { name: "候选片段" });
   await expect(candidates.getByRole("button")).toHaveCount(2);
@@ -217,30 +255,6 @@ test("检索步骤读取工具结果，点击引用按片段 ID 请求播放", a
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "找到 2 个候选片段" }).click();
   await expect(page.getByRole("button", { name: /未引用.mp4/ })).toHaveCount(0);
-  const sessionId = new URL(page.url()).searchParams.get("session");
-  const turn: Turn = {
-    id: turnId,
-    session_id: sessionId!,
-    version: 4,
-    status: "running",
-    items: [
-      { id: "user-item", kind: "user_message", text: question },
-      { ...tool, status: "completed", result_text: JSON.stringify([hit]) },
-      { id: answerId, kind: "agent_message", status: "draft", text: answerText },
-    ],
-  };
-  await page.route("**/api/v1/qa/sessions/history", (route) =>
-    route.fulfill({
-      json: { code: "SUCCESS", message: "", data: { next_before: null, turns: [turn] } },
-    }),
-  );
-  await page.reload();
-  await expect(page.getByRole("heading", { name: "片段说明" })).toBeVisible();
-  await expect(page.getByText("正在整理回答")).toBeVisible();
-  await expect(page.getByRole("button", { name: /铸造.mp4/ })).toHaveCount(0);
-
-  turn.status = "completed";
-  turn.items[2] = { id: answerId, kind: "agent_message", status: "completed", text: answerText };
   await page.reload();
   await expect(page.getByLabel("我的提问")).toHaveText(question);
   await expect(page.getByRole("heading", { name: "片段说明" })).toBeVisible();

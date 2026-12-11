@@ -28,7 +28,8 @@ import { useDialogFocus } from "@/shared/ui/use-dialog-focus";
 import { cn } from "@/shared/lib/cn";
 import { errorMessage } from "@/shared/lib/file";
 import { formatDuration } from "@/shared/lib/format";
-import type { ToolCallItem, Turn } from "@/shared/api/generated";
+import { isStaticToolUIPart, type ToolUIPart, type UIMessage } from "ai";
+import type { RunMetadata } from "@/shared/api/generated";
 import { Button } from "@/shared/ui/button";
 import { searchResults, type PlayableSegment } from "../model/search-results";
 import { useQuestions } from "../model/use-questions";
@@ -51,7 +52,7 @@ function SearchStep({
   expanded,
   running,
 }: {
-  item: ToolCallItem;
+  item: ToolUIPart;
   onPlay: (hit: PlayableSegment) => void;
   expanded: boolean;
   running: boolean;
@@ -59,10 +60,16 @@ function SearchStep({
   const [manual, setManual] = useState<boolean | null>(null);
   const open = manual ?? expanded;
   const hits = useMemo(() => searchResults(item), [item]);
-  const pending = running && item.status === "running";
-  const completed = item.status === "completed";
+  const pending = running && (item.state === "input-available" || item.state === "input-streaming");
+  const completed = item.state === "output-available";
   const Icon = pending ? LoaderCircle : completed ? Check : CircleAlert;
-  const queryText = typeof item.arguments.query === "string" ? item.arguments.query : "";
+  const queryText =
+    item.input &&
+    typeof item.input === "object" &&
+    "query" in item.input &&
+    typeof item.input.query === "string"
+      ? item.input.query
+      : "";
 
   return (
     <div className="my-3 rounded border border-border bg-muted/40 px-3.5 py-2.5 text-xs text-muted-foreground">
@@ -178,20 +185,35 @@ function ModelReasoning({ text, streaming }: { text: string; streaming: boolean 
   );
 }
 
-function AnswerTurn({
-  turn,
+function Answer({
+  prompt,
+  reply,
   onPlay,
   retry,
   busy,
 }: {
-  turn: Turn;
+  prompt: UIMessage<RunMetadata>;
+  reply?: UIMessage<RunMetadata>;
   onPlay: (hit: PlayableSegment) => void;
   retry: (question: string) => void;
   busy: boolean;
 }) {
-  const question = turn.items.find((item) => item.kind === "user_message")?.text ?? "";
-  const running = turn.status === "running";
-  const hasAnswer = turn.items.some((item) => item.kind === "agent_message");
+  const question = prompt.parts.find((part) => part.type === "text")?.text ?? "";
+  const status = reply?.metadata?.status ?? "running";
+  const running = status === "running";
+  const error = reply?.metadata?.error;
+  const parts = reply?.parts ?? [];
+  const tools = parts.filter(isStaticToolUIPart);
+  // SDK 会保留被拒绝的回答和工具前的文本，只有最后一步的正文可以作为草稿。
+  const text = parts.reduce((body, part) => {
+    if (
+      part.type === "step-start" ||
+      part.type === "data-model-response-rejected" ||
+      isStaticToolUIPart(part)
+    )
+      return "";
+    return part.type === "text" ? body + part.text : body;
+  }, "");
   return (
     <article className="space-y-3 border-b border-border py-6 first:pt-2 last:border-0">
       <div
@@ -200,74 +222,72 @@ function AnswerTurn({
       >
         {question}
       </div>
-      {/* 最终回答跟在本轮过程之后，即使模型在选择工具前已经输出过草稿。 */}
-      {[...turn.items]
-        .sort((a, b) => Number(a.kind === "agent_message") - Number(b.kind === "agent_message"))
-        .map((item) => {
-          if (item.kind === "user_message") return null;
-          if (item.kind === "tool_call" && item.name !== "search_segments")
-            return <p key={item.id}>{item.name}</p>;
-          if (item.kind === "tool_call")
-            return (
-              <SearchStep
-                key={item.id}
-                item={item}
-                onPlay={onPlay}
-                running={running}
-                expanded={running && !hasAnswer}
-              />
-            );
-          if (item.kind === "reasoning")
-            return (
-              <ModelReasoning
-                key={item.id}
-                text={item.text}
-                streaming={running && item.status === "draft"}
-              />
-            );
-          if (item.status === "draft" && (!running || !item.text)) return null;
+      {parts.map((part, index) => {
+        if (isStaticToolUIPart(part) && part.type === "tool-search_segments")
           return (
-            <div key={item.id} className="min-w-0 max-w-prose space-y-3 text-sm leading-7">
-              <div className="flex items-center gap-2 text-xs font-medium text-primary">
-                <span className="flex h-5 w-5 items-center justify-center rounded bg-primary/10 text-primary">
-                  <BookOpenText aria-hidden="true" className="size-3.5" />
-                </span>
-                {item.status === "draft" ? "正在整理回答" : "馆藏回答"}
-              </div>
-              {item.status === "draft" ? (
-                <MessageMarkdown text={item.text} streaming />
-              ) : item.text ? (
-                <MessageMarkdown text={item.text} playback={{ items: turn.items, onPlay }} />
-              ) : (
-                <p className="rounded border border-dashed border-border bg-muted/30 px-3.5 py-2.5 text-sm text-muted-foreground">
-                  现有视频片段不足以回答这个问题。可以换一个画面、展品或讲解细节再问。
-                </p>
-              )}
-            </div>
+            <SearchStep
+              key={part.toolCallId}
+              item={part}
+              onPlay={onPlay}
+              running={running}
+              expanded={running && !text}
+            />
           );
-        })}
-      {running && turn.items.length === 1 && (
-        <output className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-          <LoaderCircle
-            aria-hidden="true"
-            className="size-3.5 animate-spin text-primary motion-reduce:animate-none"
-          />
-          正在准备回答…
-        </output>
+        if (part.type === "reasoning")
+          return (
+            <ModelReasoning
+              key={index}
+              text={part.text}
+              streaming={running && part.state === "streaming"}
+            />
+          );
+        return null;
+      })}
+      {(status === "completed" || (running && !!text)) && (
+        <div className="min-w-0 max-w-prose space-y-3 text-sm leading-7">
+          <div className="flex items-center gap-2 text-xs font-medium text-primary">
+            <span className="flex h-5 w-5 items-center justify-center rounded bg-primary/10 text-primary">
+              <BookOpenText aria-hidden="true" className="size-3.5" />
+            </span>
+            {running ? "正在整理回答" : "馆藏回答"}
+          </div>
+          {text ? (
+            <MessageMarkdown
+              text={text}
+              streaming={running}
+              playback={status === "completed" ? { tools, onPlay } : undefined}
+            />
+          ) : (
+            <p className="rounded border border-dashed border-border bg-muted/30 px-3.5 py-2.5 text-sm text-muted-foreground">
+              现有视频片段不足以回答这个问题。可以换一个画面、展品或讲解细节再问。
+            </p>
+          )}
+        </div>
       )}
-      {turn.status === "stopped" && (
+      {running &&
+        !text &&
+        !parts.some((part) => part.type === "reasoning" && part.state === "streaming") && (
+          <output className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+            <LoaderCircle
+              aria-hidden="true"
+              className="size-3.5 animate-spin text-primary motion-reduce:animate-none"
+            />
+            正在准备回答…
+          </output>
+        )}
+      {status === "stopped" && (
         <p className="inline-flex items-center gap-1.5 rounded bg-muted px-2.5 py-1 text-xs text-muted-foreground">
           已停止回答
         </p>
       )}
-      {turn.error && (
+      {error && (
         <div
           role="alert"
           className="flex flex-wrap items-center justify-between gap-3 rounded border border-primary/35 bg-primary/10 px-3.5 py-2.5 text-sm text-primary"
         >
           <span className="flex items-center gap-1.5">
             <AlertCircle aria-hidden="true" className="size-4 shrink-0" />
-            {turn.error.message}
+            {error.message}
           </span>
           <Button size="sm" variant="outline" disabled={busy} onClick={() => retry(question)}>
             <RotateCcw aria-hidden="true" />
@@ -531,9 +551,19 @@ export function QuestionPanel({ onPlay }: { onPlay: (hit: PlayableSegment) => vo
                 </p>
               </div>
             )}
-            {entries.map((turn) => (
-              <AnswerTurn key={turn.id} turn={turn} onPlay={onPlay} busy={running} retry={submit} />
-            ))}
+            {entries.map(
+              (message, index) =>
+                message.role === "user" && (
+                  <Answer
+                    key={message.id}
+                    prompt={message}
+                    reply={entries[index + 1]}
+                    onPlay={onPlay}
+                    busy={running}
+                    retry={submit}
+                  />
+                ),
+            )}
           </section>
           <QuestionComposer
             key={sessionId ?? initialQuestion}

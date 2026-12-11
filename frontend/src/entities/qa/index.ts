@@ -1,5 +1,5 @@
 export {
-  requestAnswer,
+  questionTransport,
   requestSessions,
   requestHistory,
   requestStop,
