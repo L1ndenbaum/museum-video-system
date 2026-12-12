@@ -20,7 +20,7 @@ from museum.modules.qa.contracts import (
     SessionList,
     SessionSummary,
 )
-from museum.modules.qa.models import Checkpoint, Conversation, Message, Run
+from museum.modules.qa.models import Checkpoint, Conversation, Message, Run, StreamChunk
 from museum.shared.http.contracts import AppError
 
 MODEL_TIMEOUT = 55
@@ -130,9 +130,22 @@ class QuestionHistory:
             ).all()
             runs = rows[:PAGE_SIZE]
             grouped = await load_messages(db, runs)
+            # 持有会话锁时读取同一份历史，避免与完成事务中删除暂存的操作交错。
+            pending = [row.id for row in runs if row.status != "completed"]
+            chunks: dict[UUID, list[dict[str, object]]] = defaultdict(list)
+            if pending:
+                batches = await db.execute(
+                    select(StreamChunk.run_id, StreamChunk.payload)
+                    .where(StreamChunk.run_id.in_(pending))
+                    .order_by(StreamChunk.run_id, StreamChunk.seq)
+                )
+                for run_id, payload in batches:
+                    chunks[run_id].extend(payload)
             return SessionHistory(
                 messages=[
-                    msg for row in reversed(runs) for msg in ui_messages(row, grouped[row.id])
+                    msg
+                    for row in reversed(runs)
+                    for msg in ui_messages(row, grouped[row.id], chunks.get(row.id))
                 ],
                 next_before=runs[-1].position if len(rows) > PAGE_SIZE else None,
             )
@@ -221,6 +234,28 @@ class QuestionHistory:
             session.last_activity_at = now
             return StartedQuestion(session.id, request.run_id, [*previous, question])
 
+    async def append_chunks(
+        self, owner: UUID, start: StartedQuestion, seq: int, payload: list[dict[str, object]]
+    ) -> bool:
+        """返回成功时事务已提交。删除、过期和跨进程停止后禁止再向该运行写入。"""
+        async with AsyncSession(self.engine) as db, db.begin():
+            if await find_and_lock_session(db, owner, start.session_id) is None:
+                return False
+            running = await db.scalar(
+                select(Run.id).where(
+                    Run.id == start.run_id,
+                    Run.conversation_id == start.session_id,
+                    Run.status == "running",
+                    Run.deadline_at > func.now(),
+                )
+            )
+            if running is None:
+                return False
+            db.add(
+                StreamChunk(run_id=running, seq=seq, payload=payload, created_at=datetime.now(UTC))
+            )
+        return True
+
     async def save(
         self,
         owner: UUID,
@@ -266,6 +301,9 @@ class QuestionHistory:
                 )
                 for seq, payload in enumerate(payloads, last + 1)
             )
+            if status == "completed":
+                # 原生消息和终态同时接管历史。事务回滚时原批次也会保留。
+                await db.execute(delete(StreamChunk).where(StreamChunk.run_id == row.id))
             if status != "running":
                 finish(row, status, error)
                 session.last_activity_at = now
@@ -290,6 +328,8 @@ class QuestionHistory:
     async def delete(self, owner: UUID, session_id: UUID) -> None:
         async with AsyncSession(self.engine) as db, db.begin():
             session = await locked_session(db, owner, session_id)
+            runs = select(Run.id).where(Run.conversation_id == session.id)
+            await db.execute(delete(StreamChunk).where(StreamChunk.run_id.in_(runs)))
             for table in (Checkpoint, Message, Run):
                 await db.execute(delete(table).where(table.conversation_id == session.id))
             await db.delete(session)

@@ -169,6 +169,54 @@ test("思考和正文独立更新，服务端确认前仅显示草稿", async ({
   await expect(page.getByText("馆藏回答", { exact: true })).toBeVisible();
 });
 
+test("刷新中断的流时保留检索和未完成正文，撤下重试废稿且不激活引用", async ({ page }) => {
+  const body = { question, run_id: "01938ab2-571b-7268-9341-c42245378863", session_id: sessionId };
+  const toolCallId = "search";
+  const input = { query: "青铜器" };
+  const output = [
+    {
+      source: 1,
+      segment_id: "sample",
+      filename: "讲解.mp4",
+      start_ms: 0,
+      end_ms: 12000,
+      category: "馆藏",
+      summary: "青铜器讲解",
+      transcript: "讲解",
+    },
+  ];
+  const messages = pair(
+    body,
+    [{ type: "tool-search_segments", state: "output-available", toolCallId, input, output }],
+    { status: "interrupted", error: { code: "QA_INTERRUPTED", message: "回答已中断" } },
+  );
+  const streamChunks: UIMessageChunk[] = [
+    { type: "start", messageId: body.run_id },
+    { type: "start-step" },
+    { type: "tool-input-available", toolName: "search_segments", toolCallId, input },
+    { type: "tool-output-available", toolCallId, output },
+    { type: "finish-step" },
+    { type: "start-step" },
+    { type: "text-start", id: "old" },
+    { type: "text-delta", id: "old", delta: "错误草稿" },
+    { type: "text-end", id: "old" },
+    { type: "data-model-response-rejected", data: { outcome: "retried" } },
+    { type: "finish-step" },
+    { type: "start-step" },
+    { type: "text-start", id: "new" },
+    { type: "text-delta", id: "new", delta: "已保存的" },
+    { type: "text-delta", id: "new", delta: "部分回答[来源](#source-1)" },
+  ];
+  await mockAccount(page, [messages[0], Object.assign(messages[1], { streamChunks })]);
+  await page.goto("/workbench/review?session=" + sessionId);
+  await expect(page.getByText("未完成的回答（未经校验）")).toBeVisible();
+  await expect(page.getByText(/已保存的部分回答/)).toBeVisible();
+  await expect(page.getByText("错误草稿")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /找到 1 个候选片段/ })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: /讲解.mp4/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "重新提问" })).toBeEnabled();
+});
+
 test("刷新后可以停止仍在运行的回答", async ({ page }) => {
   const body = { question, run_id: "01938ab2-571b-7268-9341-c42245378862", session_id: sessionId };
   const messages = pair(body, [], { status: "running" });

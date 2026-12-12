@@ -30,7 +30,9 @@ def answer_text(messages: Sequence[ModelMessage]) -> str:
     return last.text or "" if isinstance(last, ModelResponse) else ""
 
 
-def ui_messages(run: Run, messages: Sequence[ModelMessage]) -> list[HistoryMessage]:
+def ui_messages(
+    run: Run, messages: Sequence[ModelMessage], chunks: list[dict[str, object]] | None = None
+) -> list[HistoryMessage]:
     # 一次检索可能有多次模型响应。只展示真实提问与通过引用校验的最终正文，
     # 不能把框架的 RetryFeedbackPart 当作用户在聊天里发过的消息。
     meta = RunMetadata.model_validate(run, from_attributes=True)
@@ -50,7 +52,9 @@ def ui_messages(run: Run, messages: Sequence[ModelMessage]) -> list[HistoryMessa
             metadata=meta,
             parts=[TextUIPart(text=question_text(messages[0]), state="done")],
         ),
-        HistoryMessage(id=str(run.id), role="assistant", metadata=meta, parts=parts),
+        HistoryMessage(
+            id=str(run.id), role="assistant", metadata=meta, parts=parts, streamChunks=chunks
+        ),
     ]
 
 

@@ -1,19 +1,23 @@
 import asyncio
+import json
 import os
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
+from itertools import chain
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import httpx
 import pytest
+from anyio import create_memory_object_stream
 from postgres_fixture import isolated_database
 from pydantic_ai import Agent, CancellationToken
 from pydantic_ai.capabilities import ProcessHistory
 from pydantic_ai.messages import ModelRequest, ModelResponse, TextPart, ToolCallPart, ToolReturnPart
-from pydantic_ai.models.function import DeltaToolCall, FunctionModel
-from sqlalchemy import func, select, update
-from sqlalchemy.exc import IntegrityError
+from pydantic_ai.models.function import DeltaThinkingPart, DeltaToolCall, FunctionModel
+from pydantic_ai.ui.vercel_ai.response_types import TextDeltaChunk
+from sqlalchemy import func, select, text, update
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from uuid6 import uuid7
 
@@ -21,9 +25,9 @@ from museum.modules.accounts.models import Account
 from museum.modules.analysis.contracts import SearchSegmentsResponse
 from museum.modules.qa.contracts import AskQuestionRequest
 from museum.modules.qa.history import QuestionHistory
-from museum.modules.qa.models import Checkpoint, Message, Run
+from museum.modules.qa.models import Checkpoint, Message, Run, StreamChunk
 from museum.modules.qa.service import QuestionService, build_agent
-from museum.modules.qa.stream import QuestionResponse
+from museum.modules.qa.stream import QuestionResponse, batches
 from museum.shared.http.contracts import AppError
 
 pytestmark = pytest.mark.skipif(not os.getenv("MUSEUM_TEST_DATABASE_URL"), reason="需要 PostgreSQL")
@@ -138,12 +142,16 @@ def test_checkpoint_both_boundaries_belong_to_session_and_deletion_rejects_late_
                 await checkpoint(history, other.session_id, 3, 1)
             with pytest.raises(IntegrityError):
                 await checkpoint(history, session, 2, 3)
+            assert not await history.append_chunks(uuid4(), other, 1, [{"type": "start"}])
+            assert await history.append_chunks(owner, other, 1, [{"type": "start"}])
             await history.delete(owner, other.session_id)
+            assert not await history.append_chunks(owner, other, 2, [{"type": "start-step"}])
             await asyncio.gather(
                 history.save(owner, start, tools, "completed"), history.delete(owner, session)
             )
             assert not await history.save(owner, start, tools, "completed")
             async with AsyncSession(history.engine) as db:
+                assert await db.scalar(select(func.count()).select_from(StreamChunk)) == 0
                 assert await db.scalar(select(func.count()).select_from(Checkpoint)) == 0
                 assert await db.scalar(select(func.count()).select_from(Message)) == 0
                 assert await db.scalar(select(func.count()).select_from(Run)) == 0
@@ -156,10 +164,14 @@ def test_finished_run_rejects_late_results(termination):
     async def verify():
         async with history_fixture() as (history, owner):
             start = await history.start(owner, prompt())
+            chunk = {"type": "text-delta", "id": "a", "delta": "部分内容"}
+            assert await history.append_chunks(owner, start, 1, [chunk])
             await endings[termination](history, owner, start)
+            assert not await history.append_chunks(owner, start, 2, [chunk])
             assert not await history.save(owner, start, tool_messages(), "completed")
             restored = (await history.page(owner, start.session_id, None)).messages[-1]
             assert restored.metadata.status == termination
+            assert restored.stream_chunks == [chunk]
             assert not restored.parts
             following = await history.start(owner, prompt(start.session_id))
             assert len(following.history) == 1
@@ -311,5 +323,149 @@ def test_history_trimming_does_not_erase_tool_exchange_in_storage():
                 "tool-return",
                 "text",
             ]
+
+    asyncio.run(verify())
+
+
+def test_sse_is_backed_by_committed_chunks_until_atomic_handover():
+    async def verify():
+        async with history_fixture() as (history, owner):
+            start = await history.start(owner, prompt())
+            steps = iter(
+                (
+                    (
+                        {0: DeltaThinkingPart(content="查找")},
+                        {1: DeltaToolCall(name="search_segments", json_args='{"query":"蜡模"}')},
+                    ),
+                    ("使用", "失蜡法"),
+                )
+            )
+
+            async def model(_messages, _info):
+                first, second = next(steps)
+                yield first
+                yield second
+
+            snapshots = {}
+
+            async def send(frame):
+                # 逐次在 ASGI 发送处开独立事务，不能靠流结束后的库状态推断发送时序。
+                async with AsyncSession(history.engine) as db:
+                    rows = await db.scalars(select(StreamChunk.payload).order_by(StreamChunk.seq))
+                    saved = list(chain.from_iterable(rows))
+                    status = await db.scalar(select(Run.status))
+                    last = await db.scalar(
+                        select(Message.payload).order_by(Message.seq.desc()).limit(1)
+                    )
+                snapshots[frame.get("body", b"")] = (saved, status, last)
+
+            service = QuestionService(
+                build_agent(FunctionModel(stream_function=model)),
+                AsyncMock(return_value=SearchSegmentsResponse(items=[])),
+            )
+            await QuestionResponse(owner, start, history, service).stream_response(send)
+
+            def at(kind):
+                key = next(filter(lambda body: b'"type":"' + kind + b'"' in body, snapshots))
+                return snapshots[key]
+
+            reasoning = at(b"reasoning-delta")[0]
+            assert (
+                next(filter(lambda part: part["type"] == "reasoning-delta", reasoning))["delta"]
+                == "查找"
+            )
+            assert at(b"tool-input-available")[0][-1]["input"] == {"query": "蜡模"}
+            assert at(b"tool-output-available")[0][-1]["output"] == []
+            saved, status, _ = at(b"text-end")
+            assert status == "running"
+            assert list(map(lambda part: part.get("delta"), saved[-3:])) == ["使用", "失蜡法", None]
+            saved, status, last = at(b"finish")
+            assert (saved, status, last["parts"][0]["content"]) == ([], "completed", "使用失蜡法")
+            restored = (await history.page(owner, start.session_id, None)).messages[-1]
+            assert restored.stream_chunks is None
+            assert restored.parts[-1].text == "使用失蜡法"
+
+    asyncio.run(verify())
+
+
+@pytest.mark.parametrize(
+    ("trigger", "published"),
+    [
+        (
+            """AFTER INSERT ON museum_agent_stream_chunks
+        DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
+        WHEN (NEW.payload @> '[{"type":"text-delta"}]'::jsonb)""",
+            False,
+        ),
+        (
+            """AFTER UPDATE ON museum_agent_runs
+        DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
+        WHEN (NEW.status='completed')""",
+            True,
+        ),
+    ],
+)
+def test_commit_failure_never_publishes_uncommitted_content_or_loses_previous_batches(
+    trigger, published
+):
+    async def verify():
+        async with history_fixture() as (history, owner):
+            start = await history.start(owner, prompt())
+            async with history.engine.begin() as db:
+                # 延迟触发器让 INSERT/UPDATE 成功，直到 COMMIT 才报错。
+                await db.execute(
+                    text("""
+                    CREATE FUNCTION fail_commit() RETURNS trigger LANGUAGE plpgsql AS $$
+                    BEGIN RAISE EXCEPTION 'commit rejected'; END; $$
+                """)
+                )
+                await db.exec_driver_sql(
+                    "CREATE CONSTRAINT TRIGGER fail_commit "
+                    + trigger
+                    + " EXECUTE FUNCTION fail_commit()"
+                )
+
+            async def model(_messages, _info):
+                yield "partial-answer"
+
+            service = QuestionService(
+                build_agent(FunctionModel(stream_function=model)), AsyncMock()
+            )
+            sent = []
+
+            async def send(frame):
+                sent.append(frame.get("body", b""))
+
+            with pytest.raises(DBAPIError, match="commit rejected"):
+                await QuestionResponse(owner, start, history, service).stream_response(send)
+            body = b"".join(sent)
+            assert (b"partial-answer" in body) is published
+            assert b'"type":"finish"' not in body
+            assert b"[DONE]" not in body
+            restored = (
+                await QuestionHistory(history.engine).page(owner, start.session_id, None)
+            ).messages[-1]
+            assert restored.metadata.status == "interrupted"
+            assert ("partial-answer" in json.dumps(restored.stream_chunks)) is published
+            assert restored.stream_chunks[0]["type"] == "start"
+
+    asyncio.run(verify())
+
+
+def test_idle_stream_flushes_pending_deltas_without_cancelling_the_next_read():
+    async def verify():
+        output, source = create_memory_object_stream(3)
+        first = TextDeltaChunk(id="first", delta="甲")
+        second = TextDeltaChunk(id="first", delta="乙")
+        async with asyncio.timeout(3), output, source:
+            output.send_nowait(first)
+            output.send_nowait(second)
+            grouped = batches(source)
+            assert await anext(grouped) == [first, second]
+            large = TextDeltaChunk(id="first", delta="字" * 1400)
+            output.send_nowait(large)
+            output.send_nowait(first)
+            assert await anext(grouped) == [large]
+            await grouped.aclose()
 
     asyncio.run(verify())

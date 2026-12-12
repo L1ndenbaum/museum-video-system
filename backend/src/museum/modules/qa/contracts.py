@@ -59,6 +59,11 @@ class RunMetadata(DTO):
 
 class HistoryMessage(UIMessage):
     metadata: RunMetadata
+    stream_chunks: list[dict[str, object]] | None = Field(
+        default=None,
+        alias="streamChunks",
+        description="未完成回答已提交的 AI SDK 增量，按发送顺序排列",
+    )
 
 
 class SessionHistory(DTO):
