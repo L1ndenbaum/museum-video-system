@@ -243,13 +243,17 @@ function Answer({
           );
         return null;
       })}
-      {(status === "completed" || (running && !!text)) && (
+      {(status === "completed" || !!text) && (
         <div className="min-w-0 max-w-prose space-y-3 text-sm leading-7">
           <div className="flex items-center gap-2 text-xs font-medium text-primary">
             <span className="flex h-5 w-5 items-center justify-center rounded bg-primary/10 text-primary">
               <BookOpenText aria-hidden="true" className="size-3.5" />
             </span>
-            {running ? "正在整理回答" : "馆藏回答"}
+            {running
+              ? "正在整理回答"
+              : status === "completed"
+                ? "馆藏回答"
+                : "未完成的回答（未经校验）"}
           </div>
           {text ? (
             <MessageMarkdown

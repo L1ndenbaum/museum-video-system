@@ -48,13 +48,13 @@ export function useQuestions() {
     enabled: !!sessionId && !liveId,
     staleTime: 1_000,
     refetchInterval: (query) =>
-      query.state.data?.pages[0]?.messages.at(-1)?.metadata.status === "running" ? 1500 : false,
+      query.state.data?.pages[0]?.messages.at(-1)?.metadata?.status === "running" ? 1500 : false,
   });
-  // OpenAPI 无法表示 SDK 的 tool-${name} 模板字面量。仅在读取服务端 UIMessage 时收窄一次。
-  const stored = (history.data?.pages
-    .slice()
-    .reverse()
-    .flatMap((page) => page.messages) ?? []) as UIMessage<RunMetadata>[];
+  const stored =
+    history.data?.pages
+      .slice()
+      .reverse()
+      .flatMap((page) => page.messages) ?? [];
   const pendingId = liveId ?? retry?.run_id;
   const entries =
     pendingId && !stored.some((message) => message.id === pendingId)
