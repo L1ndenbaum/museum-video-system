@@ -4,35 +4,35 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
+from pydantic_ai import CancellationToken
+from pydantic_ai.messages import ModelMessage, ModelMessagesTypeAdapter, ModelRequest
 from sqlalchemy import delete, func, select, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
-from uuid6 import uuid7
 
 from museum.modules.accounts.models import Account
+from museum.modules.qa.context import message_history, question_text, ui_messages
 from museum.modules.qa.contracts import (
     AskQuestionRequest,
+    RunError,
     SessionCursor,
     SessionHistory,
     SessionList,
     SessionSummary,
 )
-from museum.modules.qa.models import Conversation, ConversationItem, ConversationTurn
-from museum.shared.agent.base import AgentError
-from museum.shared.agent.items import AgentItem, UserMessageItem
-from museum.shared.agent.turn import Turn
+from museum.modules.qa.models import Checkpoint, Conversation, Message, Run
 from museum.shared.http.contracts import AppError
 
 MODEL_TIMEOUT = 55
 PAGE_SIZE = 24
-INTERRUPTED = AgentError(code="QA_INTERRUPTED", message="回答已中断，可以重新提问")
+INTERRUPTED = RunError(code="QA_INTERRUPTED", message="回答已中断，可以重新提问")
 
 
 @dataclass
 class StartedQuestion:
-    turn: Turn
-    previous: list[Turn]
-    created: bool
+    session_id: UUID
+    run_id: UUID
+    history: list[ModelMessage] | None  # 重发只读历史，不再启动模型。
 
 
 async def find_and_lock_session(
@@ -52,65 +52,46 @@ async def locked_session(db: AsyncSession, owner: UUID, session_id: UUID) -> Con
     return row
 
 
-async def load_turns(db: AsyncSession, rows: Sequence[ConversationTurn]) -> list[Turn]:
-    if not rows:
-        return []
-    items = await db.scalars(
-        select(ConversationItem)
-        .where(ConversationItem.turn_id.in_([row.id for row in rows]))
-        .order_by(ConversationItem.turn_id, ConversationItem.position)
+async def load_messages(db: AsyncSession, runs: Sequence[Run]) -> dict[UUID, list[ModelMessage]]:
+    if not runs:
+        return {}
+    rows = await db.execute(
+        select(Message.run_id, Message.payload)
+        .where(
+            Message.conversation_id == runs[0].conversation_id,
+            Message.run_id.in_([r.id for r in runs]),
+        )
+        .order_by(Message.seq)
     )
     groups: dict[UUID, list[dict[str, object]]] = defaultdict(list)
-    for item in items:
-        groups[item.turn_id].append({**item.payload, "id": item.id, "kind": item.kind})
-    return [
-        Turn.model_validate(
-            dict(
-                id=row.id,
-                version=row.protocol_version,
-                session_id=row.session_id,
-                status=row.status,
-                error=row.error,
-                items=groups[row.id],
-            )
-        )
-        for row in rows
-    ]
+    for run_id, payload in rows:
+        groups[run_id].append(payload)
+    return {r.id: ModelMessagesTypeAdapter.validate_python(groups[r.id]) for r in runs}
 
 
-async def finish(
-    db: AsyncSession, row: ConversationTurn, status: str, error: AgentError | None
-) -> None:
+def finish(row: Run, status: str, error: RunError | None = None) -> None:
     row.status = status
     row.error = error.model_dump() if error else None
     row.finished_at = datetime.now(UTC)
-    if status in ("stopped", "interrupted", "failed"):
-        tools = await db.scalars(
-            select(ConversationItem).where(
-                ConversationItem.turn_id == row.id, ConversationItem.kind == "tool_call"
-            )
-        )
-        for item in tools:
-            if item.payload.get("status") == "running":
-                item.payload = {**item.payload, "status": "interrupted"}
 
 
 async def expire(db: AsyncSession, session_id: UUID) -> None:
     row = await db.scalar(
-        select(ConversationTurn).where(
-            ConversationTurn.session_id == session_id,
-            ConversationTurn.status == "running",
-            ConversationTurn.deadline_at <= func.now(),
+        select(Run).where(
+            Run.conversation_id == session_id,
+            Run.status == "running",
+            Run.deadline_at <= func.now(),
         )
     )
     if row:
-        await finish(db, row, "interrupted", INTERRUPTED)
+        finish(row, "interrupted", INTERRUPTED)
         await db.flush()
 
 
 class QuestionHistory:
     def __init__(self, engine: AsyncEngine) -> None:
         self.engine = engine
+        self.active: dict[UUID, CancellationToken] = {}
 
     async def sessions(self, owner: UUID, before: SessionCursor | None) -> SessionList:
         query = select(Conversation).where(Conversation.account_id == owner)
@@ -141,18 +122,19 @@ class QuestionHistory:
         async with AsyncSession(self.engine) as db, db.begin():
             await locked_session(db, owner, session_id)
             await expire(db, session_id)
-            query = select(ConversationTurn).where(ConversationTurn.session_id == session_id)
+            query = select(Run).where(Run.conversation_id == session_id)
             if before is not None:
-                query = query.where(ConversationTurn.position < before)
+                query = query.where(Run.position < before)
             rows = (
-                await db.scalars(
-                    query.order_by(ConversationTurn.position.desc()).limit(PAGE_SIZE + 1)
-                )
+                await db.scalars(query.order_by(Run.position.desc()).limit(PAGE_SIZE + 1))
             ).all()
-            turns = await load_turns(db, list(reversed(rows[:PAGE_SIZE])))
+            runs = rows[:PAGE_SIZE]
+            grouped = await load_messages(db, runs)
             return SessionHistory(
-                turns=turns,
-                next_before=rows[PAGE_SIZE - 1].position if len(rows) > PAGE_SIZE else None,
+                messages=[
+                    msg for row in reversed(runs) for msg in ui_messages(row, grouped[row.id])
+                ],
+                next_before=runs[-1].position if len(rows) > PAGE_SIZE else None,
             )
 
     async def start(self, owner: UUID, request: AskQuestionRequest) -> StartedQuestion:
@@ -163,9 +145,9 @@ class QuestionHistory:
                 is None
             ):
                 raise AppError("SESSION_REQUIRED", "请重新登录", 401)
-            existing = await db.get(ConversationTurn, request.turn_id)
+            existing = await db.get(Run, request.run_id)
             now = datetime.now(UTC)
-            session_id = request.session_id or (existing.session_id if existing else None)
+            session_id = request.session_id or (existing.conversation_id if existing else None)
             if session_id:
                 session = await locked_session(db, owner, session_id)
                 await expire(db, session_id)
@@ -179,149 +161,135 @@ class QuestionHistory:
                 db.add(session)
                 await db.flush()
             if existing:
-                if existing.session_id != session.id:
-                    raise AppError("QA_TURN_CONFLICT", "本次提问标识已被使用", 409)
-                # 等待会话锁期间，停止或删除可能已先提交。
-                await db.refresh(existing)
-                (snapshot,) = await load_turns(db, [existing])
-                first = snapshot.items[0]
-                if not isinstance(first, UserMessageItem) or first.text != request.question:
-                    raise AppError("QA_TURN_CONFLICT", "本次提问标识已被使用", 409)
-                return StartedQuestion(snapshot, [], False)
-            turns = select(ConversationTurn).where(ConversationTurn.session_id == session.id)
-            if await db.scalar(turns.where(ConversationTurn.status == "running")):
-                raise AppError("QA_TURN_RUNNING", "请等待当前回答完成", 409)
-            last = await db.scalar(
-                select(func.max(ConversationTurn.position)).where(
-                    ConversationTurn.session_id == session.id
+                prompt = await db.scalar(
+                    select(Message.payload).where(
+                        Message.conversation_id == session.id,
+                        Message.run_id == request.run_id,
+                        Message.seq == existing.position,
+                    )
                 )
+                if (
+                    not prompt
+                    or question_text(ModelMessagesTypeAdapter.validate_python([prompt])[0])
+                    != request.question
+                ):
+                    raise AppError("QA_RUN_CONFLICT", "本次提问标识已被使用", 409)
+                return StartedQuestion(session.id, existing.id, None)
+
+            runs = select(Run).where(Run.conversation_id == session.id)
+            if await db.scalar(runs.where(Run.status == "running")):
+                raise AppError("QA_RUN_RUNNING", "请等待当前回答完成", 409)
+            last = await db.scalar(
+                select(func.max(Message.seq)).where(Message.conversation_id == session.id)
             )
+            position = (last or 0) + 1
             prior = (
                 await db.scalars(
-                    turns.where(ConversationTurn.status == "completed")
-                    .order_by(ConversationTurn.position.desc())
-                    .limit(12)
+                    runs.where(Run.status == "completed").order_by(Run.position.desc()).limit(12)
                 )
             ).all()
-            previous = await load_turns(db, list(reversed(prior)))
-            user = UserMessageItem(id=uuid7(), text=request.question)
-            turn = Turn(id=request.turn_id, session_id=session.id, status="running", items=[user])
+            grouped = await load_messages(db, list(reversed(prior)))
+            previous = message_history(list(grouped.values()))
             inserted = await db.scalar(
-                insert(ConversationTurn)
+                insert(Run)
                 .values(
-                    id=turn.id,
-                    session_id=session.id,
-                    position=(last or 0) + 1,
-                    protocol_version=turn.version,
+                    id=request.run_id,
+                    conversation_id=session.id,
+                    position=position,
                     status="running",
                     started_at=now,
                     deadline_at=now + timedelta(seconds=MODEL_TIMEOUT + 30),
                 )
-                .on_conflict_do_nothing(index_elements=[ConversationTurn.id])
-                .returning(ConversationTurn.id)
+                .on_conflict_do_nothing(index_elements=[Run.id])
+                .returning(Run.id)
             )
             if inserted is None:
-                # 不同账号可并发提交同一外部 ID，冲突时回滚首次提问创建的会话。
-                raise AppError("QA_TURN_CONFLICT", "本次提问标识已被使用", 409)
+                raise AppError("QA_RUN_CONFLICT", "本次提问标识已被使用", 409)
+            # 提问先落库。用这条尚未回答的请求续跑，避免再次传 prompt 写入两份用户消息。
+            question = ModelRequest.user_text_prompt(request.question)
+            question.conversation_id = str(session.id)
+            question.timestamp = now
             db.add(
-                ConversationItem(
-                    id=user.id,
-                    turn_id=turn.id,
-                    position=1,
-                    kind=user.kind,
-                    payload={"text": user.text},
+                Message(
+                    conversation_id=session.id,
+                    run_id=request.run_id,
+                    seq=position,
+                    payload=ModelMessagesTypeAdapter.dump_python([question], mode="json")[0],
+                    created_at=now,
                 )
             )
             session.last_activity_at = now
-            return StartedQuestion(turn, previous, True)
+            return StartedQuestion(session.id, request.run_id, [*previous, question])
 
     async def save(
         self,
         owner: UUID,
-        turn: Turn,
-        changes: Sequence[tuple[int, AgentItem]],
-        status: str = "running",
-        error: AgentError | None = None,
+        start: StartedQuestion,
+        messages: Sequence[ModelMessage],
+        status: str,
+        error: RunError | None = None,
     ) -> bool:
         async with AsyncSession(self.engine) as db, db.begin():
-            # 删除与所有写入拿同一把行锁，迟到的投影不能重建已删除的子行。
-            session = await find_and_lock_session(db, owner, turn.session_id)
+            session = await find_and_lock_session(db, owner, start.session_id)
             if session is None:
                 return False
             await expire(db, session.id)
             row = await db.scalar(
-                select(ConversationTurn).where(
-                    ConversationTurn.id == turn.id,
-                    ConversationTurn.session_id == session.id,
-                    ConversationTurn.status == "running",
+                select(Run).where(
+                    Run.id == start.run_id,
+                    Run.conversation_id == session.id,
+                    Run.status == "running",
                 )
             )
             if row is None:
                 return False
-            for position, item in changes:
-                data = item.model_dump(mode="json", exclude={"kind", "id"})
-                record = await db.get(ConversationItem, item.id)
-                if record is None:
-                    db.add(
-                        ConversationItem(
-                            id=item.id,
-                            turn_id=row.id,
-                            position=position,
-                            kind=item.kind,
-                            payload=data,
-                        )
-                    )
-                elif (record.turn_id, record.kind, record.position) == (
-                    row.id,
-                    item.kind,
-                    position,
-                ):
-                    record.payload = data
-                else:
-                    raise ValueError("消息归属或顺序发生变化")
-            if status != "running":
-                await finish(db, row, status, error)
+            # 停止请求可能在模型返回后、提交终态前先拿到会话锁。
+            token = self.active.get(row.id)
+            if token and token.cancelled and status == "completed":
+                finish(row, "stopped")
                 session.last_activity_at = datetime.now(UTC)
+                return False
+            # 一次只有一个活动运行。工具边界与终态可能看到相同的前缀，只追加尚未存储的尾部。
+            last = await db.scalar(select(func.max(Message.seq)).where(Message.run_id == row.id))
+            if last is None:
+                raise ValueError("运行缺少已保存的提问")
+            tail = list(messages[last - row.position :])
+            payloads = ModelMessagesTypeAdapter.dump_python(tail, mode="json")
+            now = datetime.now(UTC)
+            db.add_all(
+                Message(
+                    conversation_id=session.id,
+                    run_id=row.id,
+                    seq=seq,
+                    payload=payload,
+                    created_at=now,
+                )
+                for seq, payload in enumerate(payloads, last + 1)
+            )
+            if status != "running":
+                finish(row, status, error)
+                session.last_activity_at = now
             return True
 
-    async def snapshot(self, owner: UUID, session_id: UUID, turn_id: UUID) -> Turn | None:
-        async with AsyncSession(self.engine) as db, db.begin():
-            parent = await find_and_lock_session(db, owner, session_id)
-            if parent is None:
-                return None
-            row = await db.scalar(
-                select(ConversationTurn).where(
-                    ConversationTurn.id == turn_id, ConversationTurn.session_id == parent.id
-                )
-            )
-            if row is None:
-                return None
-            (restored,) = await load_turns(db, [row])
-            return restored
-
-    async def stop(self, owner: UUID, session_id: UUID, turn_id: UUID) -> Turn:
+    async def stop(self, owner: UUID, session_id: UUID, run_id: UUID) -> None:
         async with AsyncSession(self.engine) as db, db.begin():
             parent = await locked_session(db, owner, session_id)
             await expire(db, session_id)
             row = await db.scalar(
-                select(ConversationTurn).where(
-                    ConversationTurn.id == turn_id, ConversationTurn.session_id == session_id
-                )
+                select(Run).where(Run.id == run_id, Run.conversation_id == session_id)
             )
             if not row:
-                raise AppError("QA_TURN_NOT_FOUND", "轮次不存在", 404)
+                raise AppError("QA_RUN_NOT_FOUND", "运行不存在", 404)
             if row.status == "running":
-                await finish(db, row, "stopped", None)
-                parent.last_activity_at = datetime.now(UTC)
-            (snapshot,) = await load_turns(db, [row])
-            return snapshot
+                if token := self.active.get(run_id):
+                    token.cancel()
+                else:
+                    finish(row, "stopped")
+                    parent.last_activity_at = datetime.now(UTC)
 
     async def delete(self, owner: UUID, session_id: UUID) -> None:
         async with AsyncSession(self.engine) as db, db.begin():
             session = await locked_session(db, owner, session_id)
-            children = select(ConversationTurn.id).where(ConversationTurn.session_id == session.id)
-            await db.execute(delete(ConversationItem).where(ConversationItem.turn_id.in_(children)))
-            await db.execute(
-                delete(ConversationTurn).where(ConversationTurn.session_id == session.id)
-            )
+            for table in (Checkpoint, Message, Run):
+                await db.execute(delete(table).where(table.conversation_id == session.id))
             await db.delete(session)

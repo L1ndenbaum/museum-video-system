@@ -7,12 +7,14 @@
 
 - Python **3.12**、FastAPI、Dishka；SQLAlchemy 异步 ORM、asyncpg、PostgreSQL，Alembic 管理迁移。
 - Go 业务网关使用公开发布的 `stellarmesh-sdk/sdk/go/gateway v0.6.0`。
-- React **19**、Vite、Tailwind CSS **4**、shadcn/ui、TanStack Query；HTTP 使用 `@stellarmesh/sdk@0.3.1`。
+- React **19**、Vite、Tailwind CSS **4**、shadcn/ui、TanStack Query；普通 API 使用 `@stellarmesh/sdk@0.3.1`，问答流使用 Pydantic AI 和 AI SDK 7。
 - RustFS **1.0.5** 私有存储桶、预签名分片直传、断点续传、合并校验与版本固定。
 - 对象操作使用 PyPI `stellarmesh-objectstorage==0.1.0`，日志使用 `stellarmesh-logging==0.5.1`。
 - OpenAPI 导出 + `openapi-typescript` DTO 生成；Ruff / mypy / Oxlint / Oxfmt。
 
 ## 本地启动
+
+> 问答表已直接更新到 `0001_baseline`。已应用旧基线的开发库需要换用空库重新初始化，直接运行 `alembic upgrade head` 不会替换同版本的旧表。需要保留的资料请先备份。
 
 需要 Docker Engine 与 Docker Compose。本地浏览器从前端 Caddy 的 18080 端口访问页面和同源 API。对象上传从 18081 直接进入业务网关，Vite 开发代理使用网关的 18000 端口。本地发布端口均绑定回环地址。
 
@@ -120,7 +122,11 @@ Compose 按根环境文件的 `MUSEUM_ENVIRONMENT` 读取 `gateway/.env.local.ex
 | `POST /api/v1/uploads/multipart/abort` | 放弃本账号未完成的任务并释放分片 |
 | `POST /api/v1/videos/list` | 分页列出已入库视频及处理状态 |
 | `POST /api/v1/segments/search` | 按文本检索已发布版本的片段 |
-| `POST /api/v1/qa/ask/stream` | 根据已发布片段回答馆藏问题，实时返回模型思考、回答文本与可选的检索和片段引用 |
+| `POST /api/v1/qa/ask/stream` | 提交 `question`、`run_id` 和可选的 `session_id`，通过 `X-Session-Id` 返回会话标识，正文为 AI SDK UI Message Stream |
+| `POST /api/v1/qa/sessions/list` | 按最近活动分页列出当前账号的会话 |
+| `POST /api/v1/qa/sessions/history` | 按运行分页读取会话的 UIMessage 和运行状态 |
+| `POST /api/v1/qa/runs/stop` | 停止指定会话中的运行 |
+| `POST /api/v1/qa/sessions/delete` | 删除指定会话及所属运行、消息和检查点 |
 | `POST /api/v1/segments/playback` | 读取给定片段的起止时间及版本化播放地址 |
 | `POST /api/v1/analysis/retry` | 重试已失败的分析任务 |
 

@@ -1,6 +1,3 @@
-from collections.abc import AsyncIterator
-from contextlib import aclosing
-
 from dishka.integrations.fastapi import DishkaRoute, FromDishka
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -12,13 +9,11 @@ from museum.modules.qa.contracts import (
     SessionHistoryRequest,
     SessionList,
     SessionRequest,
-    StopTurnRequest,
+    StopRunRequest,
 )
 from museum.modules.qa.history import QuestionHistory
 from museum.modules.qa.service import QuestionService
-from museum.modules.qa.stream import persisted_events
-from museum.shared.agent.events import TurnEvent
-from museum.shared.agent.turn import Turn
+from museum.modules.qa.stream import QuestionResponse
 from museum.shared.http.contracts import ApiEnvelope
 from museum.shared.http.identity import gateway_identity
 from museum.shared.http.response import success_response
@@ -32,13 +27,11 @@ router = APIRouter(
     "/ask/stream",
     operation_id="streamQuestion",
     response_class=Response,
-    response_model=TurnEvent,
     responses={
         200: {
-            "description": "每个 SSE data 字段为一个 TurnEvent，轮次终态后关闭",
-            "content": {
-                "text/event-stream": {"schema": {"$ref": "#/components/schemas/TurnEvent"}}
-            },
+            "description": "AI SDK UI Message Stream v1，重发后重新获取会话历史",
+            "headers": {"X-Session-Id": {"schema": {"type": "string", "format": "uuid"}}},
+            "content": {"text/event-stream": {"schema": {"type": "string"}}},
         }
     },
 )
@@ -51,15 +44,7 @@ async def ask(
     owner = gateway_identity(request)
     start = await history.start(owner, body)
 
-    async def frames() -> AsyncIterator[str]:
-        async with aclosing(persisted_events(owner, start, history, service)) as events:
-            async for event in events:
-                data = event.model_dump_json()
-                yield f"id: {event.sequence}\nevent: turn_event\ndata: {data}\n\n"
-
-    return StreamingResponse(
-        frames(), media_type="text/event-stream", headers={"Cache-Control": "no-store"}
-    )
+    return QuestionResponse(owner, start, history, service)
 
 
 @router.post(
@@ -84,12 +69,12 @@ async def session_history(
     return success_response(result, response_model=ApiEnvelope[SessionHistory])
 
 
-@router.post("/turns/stop", operation_id="stopQuestionTurn", response_model=ApiEnvelope[Turn])
+@router.post("/runs/stop", operation_id="stopQuestionRun", response_model=ApiEnvelope[None])
 async def stop(
-    body: StopTurnRequest, request: Request, history: FromDishka[QuestionHistory]
+    body: StopRunRequest, request: Request, history: FromDishka[QuestionHistory]
 ) -> JSONResponse:
-    result = await history.stop(gateway_identity(request), body.session_id, body.turn_id)
-    return success_response(result, response_model=ApiEnvelope[Turn])
+    await history.stop(gateway_identity(request), body.session_id, body.run_id)
+    return success_response(None, response_model=ApiEnvelope[None])
 
 
 @router.post(

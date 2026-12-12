@@ -1,28 +1,33 @@
+import { DefaultChatTransport, type UIMessage } from "ai";
 import type {
-  AskQuestionRequest,
+  RunMetadata,
   ListSessionsRequest,
   SessionList,
   SessionHistoryRequest,
   SessionHistory,
-  StopTurnRequest,
-  Turn,
+  StopRunRequest,
   SessionRequest,
 } from "@/shared/api/generated";
-import { http } from "@/shared/api/http";
-import { readTurn } from "@/shared/agent/turn";
+import { http, streamFetch } from "@/shared/api/http";
 
-const openStream = http.sse.post<AskQuestionRequest>("/qa/ask/stream");
-
-export function requestAnswer(
-  request: { body: AskQuestionRequest },
-  options: { signal: AbortSignal },
-) {
-  return readTurn(openStream(request, options));
+export function questionTransport(onSession: (id: string) => void) {
+  return new DefaultChatTransport<UIMessage<RunMetadata>>({
+    api: "/api/v1/qa/ask/stream",
+    // 检索结果与过往消息只从服务端恢复，浏览器只提交本次提问和标识。
+    prepareSendMessagesRequest: ({ body }) => ({ body: body ?? {} }),
+    fetch: async (input, init) => {
+      const response = await streamFetch(input, init);
+      const id = response.headers.get("X-Session-Id");
+      if (!id) throw new Error("缺少问答会话标识");
+      if (!init?.signal?.aborted) onSession(id);
+      return response;
+    },
+  });
 }
 
 export const requestSessions = http.post<ListSessionsRequest, SessionList>("/qa/sessions/list");
 export const requestHistory = http.post<SessionHistoryRequest, SessionHistory>(
   "/qa/sessions/history",
 );
-export const requestStop = http.post<StopTurnRequest, Turn>("/qa/turns/stop");
+export const requestStop = http.post<StopRunRequest, null>("/qa/runs/stop");
 export const requestDeleteSession = http.post<SessionRequest, null>("/qa/sessions/delete");

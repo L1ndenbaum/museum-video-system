@@ -9,13 +9,13 @@ flowchart LR
     C -->|静态页面| F[前端 Caddy 容器]
     C -->|对象域名| G
     G -->|会话认证| R[Redis]
-    G -->|JSON API| A[FastAPI 模块化单体]
+    G -->|JSON API 与问答流| A[FastAPI 模块化单体]
     G -->|S3 签名请求| S[RustFS]
     A --> P[PostgreSQL + pgvector]
     W[分析 worker] -->|领取任务 / 提交片段| P
     W -->|原视频 / 预览| S
     W --> Q[阿里云百炼]
-    A -->|文本向量| Q
+    A -->|文本向量与问答| Q
     A -->|签名 / HEAD| S
 ```
 
@@ -70,10 +70,21 @@ Dishka 在每个进程的应用作用域管理百炼 AlibabaProvider。问答和
 SDK 只按字段清洗，不扫描任意消息和异常字符串。项目 Handler 的过滤器复制 LogRecord，将异常转换为类型、cause 类型链和栈位置；生命周期错误在进入 Starlette 的预格式化消息边界前转换为安全通用异常。初始化和迁移命令在记录失败后以非零状态退出。
 应用的 DEBUG 配置不下放给 Boto、HTTP 客户端或 SQL 诊断日志，避免请求头与参数进入消息正文。
 
-馆藏问答使用共享的 v4 Agent 协议。Session 包含有序的 Turn，Turn 包含有序的 Item。首次提问创建私有会话，后续请求用 session_id 指定会话。客户端 UUIDv7 turn_id 用于重发去重；重复的请求通过 turn_snapshot 读取已有轮次。SSE 的 `turn_event` 携带轮次 UUID 和从 1 递增的事件序号。`turn_started` 给出空轮次快照，第一条 `item_updated` 写入 UserMessageItem。后续按 Item UUID 替换快照并保留首次出现的位置，`item_delta` 给草稿追加文本。AgentMessageItem 和 AgentReasoningItem 分别承载回答与思考。
+## 馆藏问答
 
-会话列表按账号和最近活动时间分页，轮次和消息按各自父级内的位置读取。写入、停止和删除共用会话行锁。模型生成期间释放数据库连接；工具结果按步保存，正文增量分批落库。历史读取或下一次写入会将超过运行期限的轮次标记为中断。继续追问时，从最近 12 个已完成轮次提取至多 16,000 个字符的问答上下文，并将旧链接展开为片名、时间段与摘要。
+首次提问建立账号私有会话，后续请求携带 `session_id`。浏览器只提交问题、会话标识和本次生成的 UUIDv7 `run_id`。服务端先提交提问，再通过 `X-Session-Id` 响应头确认会话。重发相同问题和运行标识时，服务端返回已有会话并结束流，浏览器重新获取历史。已确认的失败允许用户用新标识重新提问。
 
-工具开始和结束更新同一个 ToolCallItem。它保存模型调用标识、工具名、参数、状态和实际返回给模型的文本。`search_segments` 的 `result_text` 是 JSON 数组，每个候选片段携带本轮来源序号、稳定的 `segment_id` 和当时的时间范围、摘要与转写。成功且零命中的结果为 `"[]"`，没有工具返回时为 null。序列化后的 Turn 保留全部工具结果以及回答实际选用的片段，可按片段 ID 重新获取播放地址。
+| 表 | 用途 |
+| --- | --- |
+| `museum_agent_conversations` | 账号归属、标题和最近活动时间 |
+| `museum_agent_runs` | 幂等标识、状态、超时和错误。提问的消息序号也是历史分页游标 |
+| `museum_agent_messages` | 会话内按 `seq` 递增，每行 `payload` 存一条 Pydantic AI 的 `ModelRequest` 或 `ModelResponse` |
+| `museum_agent_checkpoints` | 预留累计摘要。触发位置和已覆盖位置分别指向同一会话中的具体消息 |
 
-QA Agent 使用自动工具选择，可直接回复、追问或换词检索。模型自行生成回复文本和可选的片段链接，服务端校验其中的来源序号。共享的 Pydantic AI 投影器处理原生文本、思考、函数工具事件及最终文本。相同检索词复用本轮结果，不同查询的片段按 ID 去重并沿用首次分配的来源序号。最终回答的 `text` 使用 `[片段 2](#source-2)` 表示选中的来源。页面只在完成的回答中把本轮成功检索的对应片段渲染为播放按钮。校验重试会替换草稿，收到轮次终态后结束；断线或手动停止均不自动重放。
+同一会话最多有一次运行在执行。追加、停止和删除使用同一把会话行锁，等待模型时释放数据库连接。下一步模型开始响应时追加此前的工具调用与结果，在完成、异常或取消时保存剩余消息。文本增量只在浏览器展示。原始消息在会话存续期间只追加，删除整个会话会同时清理检查点、消息和运行。读取历史和发起新问题时可回收过期运行。
+
+`capture_run_conversation()` 和 `result.conversation` 提供裁剪前的完整记录。追问时从最近 12 次已完成的问答提取至多 16,000 个字符，将历史引用展开为片名、时间段和摘要。当前不自动生成压缩摘要。将来接入压缩时，`triggered_at_seq` 标记触发时最后一条消息，`covered_through_seq` 标记摘要包含的最后一条消息，后续原文从下一条接续。
+
+Pydantic AI 的 `VercelAIEventStream` 输出 AI SDK UI Message Stream。浏览器通过 `DefaultChatTransport` 和 `useChat` 展示文本、思考和工具步骤。流结束或断开后，从服务端重新读取 `UIMessage`。历史投影使用 `VercelAIAdapter.dump_messages`，只显示用户原问题、思考、检索步骤以及通过校验的最终正文，过滤引用校验重试产生的反馈和废稿。
+
+`search_segments` 返回包含来源序号、稳定的 `segment_id`、时间范围和片段资料的数组。相同检索词复用结果，不同查询按片段 ID 沿用首次分配的序号。模型可直接回答或用 `[片段 2](#source-2)` 引用本次检索结果。服务端校验来源，页面只在已确认的回答正文中将有效引用渲染为播放按钮。

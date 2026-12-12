@@ -106,6 +106,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/qa/runs/stop": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Stop */
+    post: operations["stopQuestionRun"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/qa/sessions/delete": {
     parameters: {
       query?: never;
@@ -151,23 +168,6 @@ export interface paths {
     put?: never;
     /** Sessions */
     post: operations["listQuestionSessions"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/v1/qa/turns/stop": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /** Stop */
-    post: operations["stopQuestionTurn"];
     delete?: never;
     options?: never;
     head?: never;
@@ -374,65 +374,6 @@ export interface components {
       /** Username */
       username: string;
     };
-    /** AgentError */
-    AgentError: {
-      /** Code */
-      code: string;
-      /** Message */
-      message: string;
-    };
-    AgentEvent:
-      | components["schemas"]["TurnStarted"]
-      | components["schemas"]["TurnSnapshot"]
-      | components["schemas"]["ItemUpdated"]
-      | components["schemas"]["ItemDelta"]
-      | components["schemas"]["TurnCompleted"]
-      | components["schemas"]["TurnFailed"];
-    AgentItem:
-      | components["schemas"]["UserMessageItem"]
-      | components["schemas"]["AgentMessageItem"]
-      | components["schemas"]["AgentReasoningItem"]
-      | components["schemas"]["ToolCallItem"];
-    /** AgentMessageItem */
-    AgentMessageItem: {
-      /**
-       * Id
-       * Format: uuid
-       */
-      id: string;
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
-      kind: "agent_message";
-      /**
-       * Status
-       * @enum {string}
-       */
-      status: "draft" | "completed";
-      /** Text */
-      text: string;
-    };
-    /** AgentReasoningItem */
-    AgentReasoningItem: {
-      /**
-       * Id
-       * Format: uuid
-       */
-      id: string;
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
-      kind: "reasoning";
-      /**
-       * Status
-       * @enum {string}
-       */
-      status: "draft" | "completed";
-      /** Text */
-      text: string;
-    };
     /** ApiEnvelope[AccountInfo] */
     ApiEnvelope_AccountInfo_: {
       /**
@@ -588,20 +529,6 @@ export interface components {
        */
       message: string;
     };
-    /** ApiEnvelope[Turn] */
-    ApiEnvelope_Turn_: {
-      /**
-       * Code
-       * @default SUCCESS
-       */
-      code: string;
-      data: components["schemas"]["Turn"];
-      /**
-       * Message
-       * @default 操作成功
-       */
-      message: string;
-    };
     /** ApiEnvelope[VideoResponse] */
     ApiEnvelope_VideoResponse_: {
       /**
@@ -620,13 +547,13 @@ export interface components {
     AskQuestionRequest: {
       /** Question */
       question: string;
-      /** Session Id */
-      session_id?: string | null;
       /**
-       * Turn Id
+       * Run Id
        * Format: uuid7
        */
-      turn_id: string;
+      run_id: string;
+      /** Session Id */
+      session_id?: string | null;
     };
     /** CompleteUploadRequest */
     CompleteUploadRequest: {
@@ -678,6 +605,313 @@ export interface components {
        */
       video_id: string;
     };
+    /**
+     * DataUIPart
+     * @description Data part with dynamic type based on data name.
+     */
+    DataUIPart: {
+      /** Data */
+      data: unknown;
+      /** Id */
+      id?: string | null;
+      /** Type */
+      type: string;
+    };
+    /**
+     * DynamicToolApprovalRequestedPart
+     * @description Dynamic tool part in approval-requested state (awaiting user decision).
+     */
+    DynamicToolApprovalRequestedPart: {
+      /** Approval */
+      approval?:
+        | components["schemas"]["ToolApprovalRequested"]
+        | components["schemas"]["ToolApprovalResponded"]
+        | null;
+      /** Callprovidermetadata */
+      callProviderMetadata?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      } | null;
+      /** Input */
+      input: unknown;
+      /** Providerexecuted */
+      providerExecuted?: boolean | null;
+      /**
+       * State
+       * @default approval-requested
+       * @constant
+       */
+      state: "approval-requested";
+      /** Title */
+      title?: string | null;
+      /** Toolcallid */
+      toolCallId: string;
+      /** Toolname */
+      toolName: string;
+      /**
+       * Type
+       * @default dynamic-tool
+       * @constant
+       */
+      type: "dynamic-tool";
+    };
+    /**
+     * DynamicToolApprovalRespondedPart
+     * @description Dynamic tool part in approval-responded state (user approved/denied, execution pending).
+     */
+    DynamicToolApprovalRespondedPart: {
+      /** Approval */
+      approval?:
+        | components["schemas"]["ToolApprovalRequested"]
+        | components["schemas"]["ToolApprovalResponded"]
+        | null;
+      /** Callprovidermetadata */
+      callProviderMetadata?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      } | null;
+      /** Input */
+      input: unknown;
+      /** Providerexecuted */
+      providerExecuted?: boolean | null;
+      /**
+       * State
+       * @default approval-responded
+       * @constant
+       */
+      state: "approval-responded";
+      /** Title */
+      title?: string | null;
+      /** Toolcallid */
+      toolCallId: string;
+      /** Toolname */
+      toolName: string;
+      /**
+       * Type
+       * @default dynamic-tool
+       * @constant
+       */
+      type: "dynamic-tool";
+    };
+    /**
+     * DynamicToolInputAvailablePart
+     * @description Dynamic tool part in input-available state.
+     */
+    DynamicToolInputAvailablePart: {
+      /** Approval */
+      approval?:
+        | components["schemas"]["ToolApprovalRequested"]
+        | components["schemas"]["ToolApprovalResponded"]
+        | null;
+      /** Callprovidermetadata */
+      callProviderMetadata?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      } | null;
+      /** Input */
+      input: unknown;
+      /** Providerexecuted */
+      providerExecuted?: boolean | null;
+      /**
+       * State
+       * @default input-available
+       * @constant
+       */
+      state: "input-available";
+      /** Title */
+      title?: string | null;
+      /** Toolcallid */
+      toolCallId: string;
+      /** Toolname */
+      toolName: string;
+      /**
+       * Type
+       * @default dynamic-tool
+       * @constant
+       */
+      type: "dynamic-tool";
+    };
+    /**
+     * DynamicToolInputStreamingPart
+     * @description Dynamic tool part in input-streaming state.
+     */
+    DynamicToolInputStreamingPart: {
+      /** Approval */
+      approval?:
+        | components["schemas"]["ToolApprovalRequested"]
+        | components["schemas"]["ToolApprovalResponded"]
+        | null;
+      /** Callprovidermetadata */
+      callProviderMetadata?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      } | null;
+      /** Input */
+      input?: unknown | null;
+      /** Inputencoding */
+      inputEncoding?: ("json" | "text") | null;
+      /** Providerexecuted */
+      providerExecuted?: boolean | null;
+      /** Rawinput */
+      rawInput?: string | null;
+      /**
+       * State
+       * @default input-streaming
+       * @constant
+       */
+      state: "input-streaming";
+      /** Title */
+      title?: string | null;
+      /** Toolcallid */
+      toolCallId: string;
+      /** Toolname */
+      toolName: string;
+      /**
+       * Type
+       * @default dynamic-tool
+       * @constant
+       */
+      type: "dynamic-tool";
+    };
+    /**
+     * DynamicToolOutputAvailablePart
+     * @description Dynamic tool part in output-available state.
+     */
+    DynamicToolOutputAvailablePart: {
+      /** Approval */
+      approval?:
+        | components["schemas"]["ToolApprovalRequested"]
+        | components["schemas"]["ToolApprovalResponded"]
+        | null;
+      /** Callprovidermetadata */
+      callProviderMetadata?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      } | null;
+      /** Input */
+      input: unknown;
+      /** Output */
+      output: unknown;
+      /** Preliminary */
+      preliminary?: boolean | null;
+      /** Providerexecuted */
+      providerExecuted?: boolean | null;
+      /** Resultprovidermetadata */
+      resultProviderMetadata?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      } | null;
+      /**
+       * State
+       * @default output-available
+       * @constant
+       */
+      state: "output-available";
+      /** Title */
+      title?: string | null;
+      /** Toolcallid */
+      toolCallId: string;
+      /** Toolname */
+      toolName: string;
+      /**
+       * Type
+       * @default dynamic-tool
+       * @constant
+       */
+      type: "dynamic-tool";
+    };
+    /**
+     * DynamicToolOutputDeniedPart
+     * @description Dynamic tool part in output-denied state (tool was denied, terminal state).
+     */
+    DynamicToolOutputDeniedPart: {
+      /** Approval */
+      approval?:
+        | components["schemas"]["ToolApprovalRequested"]
+        | components["schemas"]["ToolApprovalResponded"]
+        | null;
+      /** Callprovidermetadata */
+      callProviderMetadata?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      } | null;
+      /** Input */
+      input: unknown;
+      /** Providerexecuted */
+      providerExecuted?: boolean | null;
+      /**
+       * State
+       * @default output-denied
+       * @constant
+       */
+      state: "output-denied";
+      /** Title */
+      title?: string | null;
+      /** Toolcallid */
+      toolCallId: string;
+      /** Toolname */
+      toolName: string;
+      /**
+       * Type
+       * @default dynamic-tool
+       * @constant
+       */
+      type: "dynamic-tool";
+    };
+    /**
+     * DynamicToolOutputErrorPart
+     * @description Dynamic tool part in output-error state.
+     */
+    DynamicToolOutputErrorPart: {
+      /** Approval */
+      approval?:
+        | components["schemas"]["ToolApprovalRequested"]
+        | components["schemas"]["ToolApprovalResponded"]
+        | null;
+      /** Callprovidermetadata */
+      callProviderMetadata?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      } | null;
+      /** Errortext */
+      errorText: string;
+      /** Input */
+      input: unknown;
+      /** Providerexecuted */
+      providerExecuted?: boolean | null;
+      /** Resultprovidermetadata */
+      resultProviderMetadata?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      } | null;
+      /**
+       * State
+       * @default output-error
+       * @constant
+       */
+      state: "output-error";
+      /** Title */
+      title?: string | null;
+      /** Toolcallid */
+      toolCallId: string;
+      /** Toolname */
+      toolName: string;
+      /**
+       * Type
+       * @default dynamic-tool
+       * @constant
+       */
+      type: "dynamic-tool";
+    };
     /** ErrorEnvelope */
     ErrorEnvelope: {
       /**
@@ -693,31 +927,65 @@ export interface components {
        */
       message: string;
     };
-    /** ItemDelta */
-    ItemDelta: {
+    /**
+     * FileUIPart
+     * @description A file part of a message.
+     */
+    FileUIPart: {
+      /** Filename */
+      filename?: string | null;
+      /** Mediatype */
+      mediaType: string;
+      /** Providermetadata */
+      providerMetadata?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      } | null;
       /**
-       * Item Id
-       * Format: uuid
+       * Type
+       * @default file
+       * @constant
        */
-      item_id: string;
-      /** Text */
-      text: string;
+      type: "file";
+      /** Url */
+      url: string;
+    };
+    /** HistoryMessage */
+    HistoryMessage: {
+      /** Id */
+      id: string;
+      metadata: components["schemas"]["RunMetadata"];
+      /** Parts */
+      parts: (
+        | components["schemas"]["TextUIPart"]
+        | components["schemas"]["ReasoningUIPart"]
+        | components["schemas"]["ToolInputStreamingPart"]
+        | components["schemas"]["ToolInputAvailablePart"]
+        | components["schemas"]["ToolOutputAvailablePart"]
+        | components["schemas"]["ToolOutputErrorPart"]
+        | components["schemas"]["ToolApprovalRequestedPart"]
+        | components["schemas"]["ToolApprovalRespondedPart"]
+        | components["schemas"]["ToolOutputDeniedPart"]
+        | components["schemas"]["DynamicToolInputStreamingPart"]
+        | components["schemas"]["DynamicToolInputAvailablePart"]
+        | components["schemas"]["DynamicToolOutputAvailablePart"]
+        | components["schemas"]["DynamicToolOutputErrorPart"]
+        | components["schemas"]["DynamicToolApprovalRequestedPart"]
+        | components["schemas"]["DynamicToolApprovalRespondedPart"]
+        | components["schemas"]["DynamicToolOutputDeniedPart"]
+        | components["schemas"]["SourceUrlUIPart"]
+        | components["schemas"]["SourceDocumentUIPart"]
+        | components["schemas"]["FileUIPart"]
+        | components["schemas"]["DataUIPart"]
+        | components["schemas"]["StepStartUIPart"]
+      )[];
       /**
-       * @description discriminator enum property added by openapi-typescript
+       * Role
        * @enum {string}
        */
-      type: "item_delta";
+      role: "system" | "user" | "assistant";
     };
-    /** ItemUpdated */
-    ItemUpdated: {
-      item: components["schemas"]["AgentItem"];
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
-      type: "item_updated";
-    };
-    JsonValue: unknown;
     /** LibraryVideo */
     LibraryVideo: {
       /** Analysis Error */
@@ -837,6 +1105,46 @@ export interface components {
        */
       segment_id: string;
     };
+    /**
+     * ReasoningUIPart
+     * @description A reasoning part of a message.
+     */
+    ReasoningUIPart: {
+      /** Id */
+      id?: string | null;
+      /** Providermetadata */
+      providerMetadata?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      } | null;
+      /** State */
+      state?: ("streaming" | "done") | null;
+      /** Text */
+      text: string;
+      /**
+       * Type
+       * @default reasoning
+       * @constant
+       */
+      type: "reasoning";
+    };
+    /** RunError */
+    RunError: {
+      /** Code */
+      code: string;
+      /** Message */
+      message: string;
+    };
+    /** RunMetadata */
+    RunMetadata: {
+      error?: components["schemas"]["RunError"] | null;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "running" | "completed" | "failed" | "stopped" | "interrupted";
+    };
     /** SearchSegmentsRequest */
     SearchSegmentsRequest: {
       /**
@@ -903,10 +1211,10 @@ export interface components {
     };
     /** SessionHistory */
     SessionHistory: {
+      /** Messages */
+      messages: components["schemas"]["HistoryMessage"][];
       /** Next Before */
       next_before: number | null;
-      /** Turns */
-      turns: components["schemas"]["Turn"][];
     };
     /** SessionHistoryRequest */
     SessionHistoryRequest: {
@@ -947,6 +1255,56 @@ export interface components {
       /** Title */
       title: string;
     };
+    /**
+     * SourceDocumentUIPart
+     * @description A document source part of a message.
+     */
+    SourceDocumentUIPart: {
+      /** Filename */
+      filename?: string | null;
+      /** Mediatype */
+      mediaType: string;
+      /** Providermetadata */
+      providerMetadata?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      } | null;
+      /** Sourceid */
+      sourceId: string;
+      /** Title */
+      title: string;
+      /**
+       * Type
+       * @default source-document
+       * @constant
+       */
+      type: "source-document";
+    };
+    /**
+     * SourceUrlUIPart
+     * @description A source part of a message.
+     */
+    SourceUrlUIPart: {
+      /** Providermetadata */
+      providerMetadata?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      } | null;
+      /** Sourceid */
+      sourceId: string;
+      /** Title */
+      title?: string | null;
+      /**
+       * Type
+       * @default source-url
+       * @constant
+       */
+      type: "source-url";
+      /** Url */
+      url: string;
+    };
     /** StartMultipartRequest */
     StartMultipartRequest: {
       /**
@@ -969,18 +1327,30 @@ export interface components {
       /** Size Bytes */
       size_bytes: number;
     };
-    /** StopTurnRequest */
-    StopTurnRequest: {
+    /**
+     * StepStartUIPart
+     * @description A step boundary part of a message.
+     */
+    StepStartUIPart: {
+      /**
+       * Type
+       * @default step-start
+       * @constant
+       */
+      type: "step-start";
+    };
+    /** StopRunRequest */
+    StopRunRequest: {
+      /**
+       * Run Id
+       * Format: uuid7
+       */
+      run_id: string;
       /**
        * Session Id
        * Format: uuid7
        */
       session_id: string;
-      /**
-       * Turn Id
-       * Format: uuid7
-       */
-      turn_id: string;
     };
     /** SystemInfo */
     SystemInfo: {
@@ -1002,131 +1372,302 @@ export interface components {
        */
       version: string;
     };
-    /** ToolCallItem */
-    ToolCallItem: {
-      /** Arguments */
-      arguments: {
-        [key: string]: components["schemas"]["JsonValue"];
-      };
-      error?: components["schemas"]["AgentError"] | null;
-      /**
-       * Id
-       * Format: uuid
-       */
-      id: string;
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
-      kind: "tool_call";
-      /** Name */
-      name: string;
-      /** Result Text */
-      result_text?: string | null;
-      /**
-       * Status
-       * @enum {string}
-       */
-      status: "running" | "completed" | "failed" | "interrupted";
-      /** Tool Call Id */
-      tool_call_id: string;
-    };
-    /** Turn */
-    Turn: {
-      error?: components["schemas"]["AgentError"] | null;
-      /**
-       * Id
-       * Format: uuid
-       */
-      id: string;
-      /** Items */
-      items: components["schemas"]["AgentItem"][];
-      /**
-       * Session Id
-       * Format: uuid
-       */
-      session_id: string;
-      /**
-       * Status
-       * @enum {string}
-       */
-      status: "running" | "completed" | "failed" | "interrupted" | "stopped";
-      /**
-       * Version
-       * @default 4
-       * @constant
-       */
-      version: 4;
-    };
-    /** TurnCompleted */
-    TurnCompleted: {
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
-      type: "turn_completed";
-    };
-    /** TurnEvent */
-    TurnEvent: {
-      event: components["schemas"]["AgentEvent"];
-      /** Sequence */
-      sequence: number;
-      /**
-       * Turn Id
-       * Format: uuid
-       */
-      turn_id: string;
-      /**
-       * Version
-       * @default 4
-       * @constant
-       */
-      version: 4;
-    };
-    /** TurnFailed */
-    TurnFailed: {
-      /** Code */
-      code: string;
-      /** Message */
-      message: string;
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
-      type: "turn_failed";
-    };
-    /** TurnSnapshot */
-    TurnSnapshot: {
-      turn: components["schemas"]["Turn"];
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
-      type: "turn_snapshot";
-    };
-    /** TurnStarted */
-    TurnStarted: {
-      turn: components["schemas"]["Turn"];
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
-      type: "turn_started";
-    };
-    /** UserMessageItem */
-    UserMessageItem: {
-      /**
-       * Id
-       * Format: uuid
-       */
-      id: string;
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
-      kind: "user_message";
+    /**
+     * TextUIPart
+     * @description A text part of a message.
+     */
+    TextUIPart: {
+      /** Providermetadata */
+      providerMetadata?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      } | null;
+      /** State */
+      state?: ("streaming" | "done") | null;
       /** Text */
       text: string;
+      /**
+       * Type
+       * @default text
+       * @constant
+       */
+      type: "text";
+    };
+    /**
+     * ToolApprovalRequested
+     * @description Tool approval in requested state (awaiting user response).
+     */
+    ToolApprovalRequested: {
+      /** Id */
+      id: string;
+    };
+    /**
+     * ToolApprovalRequestedPart
+     * @description Tool part in approval-requested state (awaiting user decision).
+     */
+    ToolApprovalRequestedPart: {
+      /** Approval */
+      approval?:
+        | components["schemas"]["ToolApprovalRequested"]
+        | components["schemas"]["ToolApprovalResponded"]
+        | null;
+      /** Callprovidermetadata */
+      callProviderMetadata?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      } | null;
+      /** Input */
+      input?: unknown | null;
+      /** Providerexecuted */
+      providerExecuted?: boolean | null;
+      /**
+       * State
+       * @default approval-requested
+       * @constant
+       */
+      state: "approval-requested";
+      /** Title */
+      title?: string | null;
+      /** Toolcallid */
+      toolCallId: string;
+      /** Type */
+      type: string;
+    };
+    /**
+     * ToolApprovalResponded
+     * @description Tool approval in responded state (user has approved or denied).
+     */
+    ToolApprovalResponded: {
+      /** Approved */
+      approved: boolean;
+      /** Id */
+      id: string;
+      /** Reason */
+      reason?: string | null;
+    };
+    /**
+     * ToolApprovalRespondedPart
+     * @description Tool part in approval-responded state (user approved/denied, execution pending).
+     */
+    ToolApprovalRespondedPart: {
+      /** Approval */
+      approval?:
+        | components["schemas"]["ToolApprovalRequested"]
+        | components["schemas"]["ToolApprovalResponded"]
+        | null;
+      /** Callprovidermetadata */
+      callProviderMetadata?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      } | null;
+      /** Input */
+      input?: unknown | null;
+      /** Providerexecuted */
+      providerExecuted?: boolean | null;
+      /**
+       * State
+       * @default approval-responded
+       * @constant
+       */
+      state: "approval-responded";
+      /** Title */
+      title?: string | null;
+      /** Toolcallid */
+      toolCallId: string;
+      /** Type */
+      type: string;
+    };
+    /**
+     * ToolInputAvailablePart
+     * @description Tool part in input-available state.
+     */
+    ToolInputAvailablePart: {
+      /** Approval */
+      approval?:
+        | components["schemas"]["ToolApprovalRequested"]
+        | components["schemas"]["ToolApprovalResponded"]
+        | null;
+      /** Callprovidermetadata */
+      callProviderMetadata?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      } | null;
+      /** Input */
+      input?: unknown | null;
+      /** Providerexecuted */
+      providerExecuted?: boolean | null;
+      /**
+       * State
+       * @default input-available
+       * @constant
+       */
+      state: "input-available";
+      /** Title */
+      title?: string | null;
+      /** Toolcallid */
+      toolCallId: string;
+      /** Type */
+      type: string;
+    };
+    /**
+     * ToolInputStreamingPart
+     * @description Tool part in input-streaming state.
+     */
+    ToolInputStreamingPart: {
+      /** Approval */
+      approval?:
+        | components["schemas"]["ToolApprovalRequested"]
+        | components["schemas"]["ToolApprovalResponded"]
+        | null;
+      /** Callprovidermetadata */
+      callProviderMetadata?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      } | null;
+      /** Input */
+      input?: unknown | null;
+      /** Inputencoding */
+      inputEncoding?: ("json" | "text") | null;
+      /** Providerexecuted */
+      providerExecuted?: boolean | null;
+      /** Rawinput */
+      rawInput?: string | null;
+      /**
+       * State
+       * @default input-streaming
+       * @constant
+       */
+      state: "input-streaming";
+      /** Title */
+      title?: string | null;
+      /** Toolcallid */
+      toolCallId: string;
+      /** Type */
+      type: string;
+    };
+    /**
+     * ToolOutputAvailablePart
+     * @description Tool part in output-available state.
+     */
+    ToolOutputAvailablePart: {
+      /** Approval */
+      approval?:
+        | components["schemas"]["ToolApprovalRequested"]
+        | components["schemas"]["ToolApprovalResponded"]
+        | null;
+      /** Callprovidermetadata */
+      callProviderMetadata?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      } | null;
+      /** Input */
+      input?: unknown | null;
+      /** Output */
+      output?: unknown | null;
+      /** Preliminary */
+      preliminary?: boolean | null;
+      /** Providerexecuted */
+      providerExecuted?: boolean | null;
+      /** Resultprovidermetadata */
+      resultProviderMetadata?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      } | null;
+      /**
+       * State
+       * @default output-available
+       * @constant
+       */
+      state: "output-available";
+      /** Title */
+      title?: string | null;
+      /** Toolcallid */
+      toolCallId: string;
+      /** Type */
+      type: string;
+    };
+    /**
+     * ToolOutputDeniedPart
+     * @description Tool part in output-denied state (tool was denied, terminal state).
+     */
+    ToolOutputDeniedPart: {
+      /** Approval */
+      approval?:
+        | components["schemas"]["ToolApprovalRequested"]
+        | components["schemas"]["ToolApprovalResponded"]
+        | null;
+      /** Callprovidermetadata */
+      callProviderMetadata?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      } | null;
+      /** Input */
+      input?: unknown | null;
+      /** Providerexecuted */
+      providerExecuted?: boolean | null;
+      /**
+       * State
+       * @default output-denied
+       * @constant
+       */
+      state: "output-denied";
+      /** Title */
+      title?: string | null;
+      /** Toolcallid */
+      toolCallId: string;
+      /** Type */
+      type: string;
+    };
+    /**
+     * ToolOutputErrorPart
+     * @description Tool part in output-error state.
+     */
+    ToolOutputErrorPart: {
+      /** Approval */
+      approval?:
+        | components["schemas"]["ToolApprovalRequested"]
+        | components["schemas"]["ToolApprovalResponded"]
+        | null;
+      /** Callprovidermetadata */
+      callProviderMetadata?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      } | null;
+      /** Errortext */
+      errorText: string;
+      /** Input */
+      input?: unknown | null;
+      /** Providerexecuted */
+      providerExecuted?: boolean | null;
+      /** Rawinput */
+      rawInput?: unknown | null;
+      /** Resultprovidermetadata */
+      resultProviderMetadata?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      } | null;
+      /**
+       * State
+       * @default output-error
+       * @constant
+       */
+      state: "output-error";
+      /** Title */
+      title?: string | null;
+      /** Toolcallid */
+      toolCallId: string;
+      /** Type */
+      type: string;
     };
     /** VideoResponse */
     VideoResponse: {
@@ -1163,11 +1704,6 @@ export interface components {
 }
 export type AccountCredentials = components["schemas"]["AccountCredentials"];
 export type AccountInfo = components["schemas"]["AccountInfo"];
-export type AgentError = components["schemas"]["AgentError"];
-export type AgentEvent = components["schemas"]["AgentEvent"];
-export type AgentItem = components["schemas"]["AgentItem"];
-export type AgentMessageItem = components["schemas"]["AgentMessageItem"];
-export type AgentReasoningItem = components["schemas"]["AgentReasoningItem"];
 export type ApiEnvelope_AccountInfo_ = components["schemas"]["ApiEnvelope_AccountInfo_"];
 export type ApiEnvelope_CreateUploadResponse_ =
   components["schemas"]["ApiEnvelope_CreateUploadResponse_"];
@@ -1182,16 +1718,25 @@ export type ApiEnvelope_SegmentPlayback_ = components["schemas"]["ApiEnvelope_Se
 export type ApiEnvelope_SessionHistory_ = components["schemas"]["ApiEnvelope_SessionHistory_"];
 export type ApiEnvelope_SessionList_ = components["schemas"]["ApiEnvelope_SessionList_"];
 export type ApiEnvelope_SystemInfo_ = components["schemas"]["ApiEnvelope_SystemInfo_"];
-export type ApiEnvelope_Turn_ = components["schemas"]["ApiEnvelope_Turn_"];
 export type ApiEnvelope_VideoResponse_ = components["schemas"]["ApiEnvelope_VideoResponse_"];
 export type AskQuestionRequest = components["schemas"]["AskQuestionRequest"];
 export type CompleteUploadRequest = components["schemas"]["CompleteUploadRequest"];
 export type CreateUploadRequest = components["schemas"]["CreateUploadRequest"];
 export type CreateUploadResponse = components["schemas"]["CreateUploadResponse"];
+export type DataUIPart = components["schemas"]["DataUIPart"];
+export type DynamicToolApprovalRequestedPart =
+  components["schemas"]["DynamicToolApprovalRequestedPart"];
+export type DynamicToolApprovalRespondedPart =
+  components["schemas"]["DynamicToolApprovalRespondedPart"];
+export type DynamicToolInputAvailablePart = components["schemas"]["DynamicToolInputAvailablePart"];
+export type DynamicToolInputStreamingPart = components["schemas"]["DynamicToolInputStreamingPart"];
+export type DynamicToolOutputAvailablePart =
+  components["schemas"]["DynamicToolOutputAvailablePart"];
+export type DynamicToolOutputDeniedPart = components["schemas"]["DynamicToolOutputDeniedPart"];
+export type DynamicToolOutputErrorPart = components["schemas"]["DynamicToolOutputErrorPart"];
 export type ErrorEnvelope = components["schemas"]["ErrorEnvelope"];
-export type ItemDelta = components["schemas"]["ItemDelta"];
-export type ItemUpdated = components["schemas"]["ItemUpdated"];
-export type JsonValue = components["schemas"]["JsonValue"];
+export type FileUIPart = components["schemas"]["FileUIPart"];
+export type HistoryMessage = components["schemas"]["HistoryMessage"];
 export type LibraryVideo = components["schemas"]["LibraryVideo"];
 export type ListSessionsRequest = components["schemas"]["ListSessionsRequest"];
 export type ListVideosRequest = components["schemas"]["ListVideosRequest"];
@@ -1200,6 +1745,9 @@ export type MultipartPartRequest = components["schemas"]["MultipartPartRequest"]
 export type MultipartSession = components["schemas"]["MultipartSession"];
 export type PartTicket = components["schemas"]["PartTicket"];
 export type PlaySegmentRequest = components["schemas"]["PlaySegmentRequest"];
+export type ReasoningUIPart = components["schemas"]["ReasoningUIPart"];
+export type RunError = components["schemas"]["RunError"];
+export type RunMetadata = components["schemas"]["RunMetadata"];
 export type SearchSegmentsRequest = components["schemas"]["SearchSegmentsRequest"];
 export type SearchSegmentsResponse = components["schemas"]["SearchSegmentsResponse"];
 export type SegmentHit = components["schemas"]["SegmentHit"];
@@ -1210,17 +1758,22 @@ export type SessionHistoryRequest = components["schemas"]["SessionHistoryRequest
 export type SessionList = components["schemas"]["SessionList"];
 export type SessionRequest = components["schemas"]["SessionRequest"];
 export type SessionSummary = components["schemas"]["SessionSummary"];
+export type SourceDocumentUIPart = components["schemas"]["SourceDocumentUIPart"];
+export type SourceUrlUIPart = components["schemas"]["SourceUrlUIPart"];
 export type StartMultipartRequest = components["schemas"]["StartMultipartRequest"];
-export type StopTurnRequest = components["schemas"]["StopTurnRequest"];
+export type StepStartUIPart = components["schemas"]["StepStartUIPart"];
+export type StopRunRequest = components["schemas"]["StopRunRequest"];
 export type SystemInfo = components["schemas"]["SystemInfo"];
-export type ToolCallItem = components["schemas"]["ToolCallItem"];
-export type Turn = components["schemas"]["Turn"];
-export type TurnCompleted = components["schemas"]["TurnCompleted"];
-export type TurnEvent = components["schemas"]["TurnEvent"];
-export type TurnFailed = components["schemas"]["TurnFailed"];
-export type TurnSnapshot = components["schemas"]["TurnSnapshot"];
-export type TurnStarted = components["schemas"]["TurnStarted"];
-export type UserMessageItem = components["schemas"]["UserMessageItem"];
+export type TextUIPart = components["schemas"]["TextUIPart"];
+export type ToolApprovalRequested = components["schemas"]["ToolApprovalRequested"];
+export type ToolApprovalRequestedPart = components["schemas"]["ToolApprovalRequestedPart"];
+export type ToolApprovalResponded = components["schemas"]["ToolApprovalResponded"];
+export type ToolApprovalRespondedPart = components["schemas"]["ToolApprovalRespondedPart"];
+export type ToolInputAvailablePart = components["schemas"]["ToolInputAvailablePart"];
+export type ToolInputStreamingPart = components["schemas"]["ToolInputStreamingPart"];
+export type ToolOutputAvailablePart = components["schemas"]["ToolOutputAvailablePart"];
+export type ToolOutputDeniedPart = components["schemas"]["ToolOutputDeniedPart"];
+export type ToolOutputErrorPart = components["schemas"]["ToolOutputErrorPart"];
 export type VideoResponse = components["schemas"]["VideoResponse"];
 export type $defs = Record<string, never>;
 export interface operations {
@@ -1754,13 +2307,119 @@ export interface operations {
       };
     };
     responses: {
-      /** @description 每个 SSE data 字段为一个 TurnEvent，轮次终态后关闭 */
+      /** @description AI SDK UI Message Stream v1，重发后重新获取会话历史 */
+      200: {
+        headers: {
+          "X-Session-Id"?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "text/event-stream": string;
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Request Entity Too Large */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  stopQuestionRun: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StopRunRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
       200: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          "text/event-stream": components["schemas"]["TurnEvent"];
+          "application/json": components["schemas"]["ApiEnvelope_NoneType_"];
         };
       };
       /** @description Bad Request */
@@ -2076,111 +2735,6 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["ApiEnvelope_SessionList_"];
-        };
-      };
-      /** @description Bad Request */
-      400: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorEnvelope"];
-        };
-      };
-      /** @description Unauthorized */
-      401: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorEnvelope"];
-        };
-      };
-      /** @description Forbidden */
-      403: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorEnvelope"];
-        };
-      };
-      /** @description Not Found */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorEnvelope"];
-        };
-      };
-      /** @description Conflict */
-      409: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorEnvelope"];
-        };
-      };
-      /** @description Request Entity Too Large */
-      413: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorEnvelope"];
-        };
-      };
-      /** @description Unprocessable Entity */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorEnvelope"];
-        };
-      };
-      /** @description Internal Server Error */
-      500: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorEnvelope"];
-        };
-      };
-      /** @description Service Unavailable */
-      503: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorEnvelope"];
-        };
-      };
-    };
-  };
-  stopQuestionTurn: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["StopTurnRequest"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ApiEnvelope_Turn_"];
         };
       };
       /** @description Bad Request */
