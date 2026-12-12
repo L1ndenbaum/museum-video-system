@@ -72,6 +72,22 @@ class Run(Base):
     )
 
 
+class StreamChunk(Base):
+    __tablename__ = "museum_agent_stream_chunks"
+    __table_args__ = (CheckConstraint("seq >= 1"),)
+
+    run_id: Mapped[UUID] = mapped_column(primary_key=True, comment="所属问答运行标识")
+    seq: Mapped[int] = mapped_column(
+        BigInteger, primary_key=True, comment="本次运行内从 1 递增的批次序号"
+    )
+    payload: Mapped[list[dict[str, object]]] = mapped_column(
+        json_type, comment="按发送顺序暂存的一批 AI SDK UIMessageChunk"
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), comment="流式批次入库时间"
+    )
+
+
 class Message(Base):
     __tablename__ = "museum_agent_messages"
     __table_args__ = (

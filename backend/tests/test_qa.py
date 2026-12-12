@@ -40,7 +40,9 @@ def question_service(search, *answers):
 
 def read_events(service):
     start = StartedQuestion(uuid7(), uuid7(), [ModelRequest.user_text_prompt("介绍了什么？")])
-    history = SimpleNamespace(active={}, save=AsyncMock(return_value=True))
+    history = SimpleNamespace(
+        active={}, save=AsyncMock(return_value=True), append_chunks=AsyncMock(return_value=True)
+    )
     response = QuestionResponse(uuid4(), start, history, service)
     with TestClient(Starlette(routes=[Route("/", lambda _request: response)])) as client:
         result = client.get("/")

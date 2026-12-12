@@ -1318,6 +1318,22 @@
             ],
             "title": "Role",
             "type": "string"
+          },
+          "streamChunks": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "未完成回答已提交的 AI SDK 增量，按发送顺序排列",
+            "title": "Streamchunks"
           }
         },
         "required": [

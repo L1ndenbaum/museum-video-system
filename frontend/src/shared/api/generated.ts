@@ -985,6 +985,15 @@ export interface components {
        * @enum {string}
        */
       role: "system" | "user" | "assistant";
+      /**
+       * Streamchunks
+       * @description 未完成回答已提交的 AI SDK 增量，按发送顺序排列
+       */
+      streamChunks?:
+        | {
+            [key: string]: unknown;
+          }[]
+        | null;
     };
     /** LibraryVideo */
     LibraryVideo: {

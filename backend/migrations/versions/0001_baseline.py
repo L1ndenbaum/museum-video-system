@@ -187,6 +187,18 @@ def _create_conversations() -> None:
         postgresql_where=sa.text("status = 'running'"),
     )
     op.create_table(
+        "museum_agent_stream_chunks",
+        sa.Column("run_id", sa.Uuid(), primary_key=True, comment="所属问答运行标识"),
+        sa.Column(
+            "seq", sa.BigInteger(), primary_key=True, comment="本次运行内从 1 递增的批次序号"
+        ),
+        sa.Column(
+            "payload", JSONB(), nullable=False, comment="按发送顺序暂存的一批 AI SDK UIMessageChunk"
+        ),
+        sa.Column("created_at", timestamp, nullable=False, comment="流式批次入库时间"),
+        sa.CheckConstraint("seq >= 1"),
+    )
+    op.create_table(
         "museum_agent_messages",
         sa.Column(
             "id",
@@ -255,6 +267,7 @@ def _create_conversations() -> None:
 def downgrade() -> None:
     op.drop_table("museum_agent_checkpoints")
     op.drop_table("museum_agent_messages")
+    op.drop_table("museum_agent_stream_chunks")
     op.drop_table("museum_agent_runs")
     op.drop_table("museum_agent_conversations")
     op.drop_table("museum_video_segments")
